@@ -12,6 +12,7 @@ Antes de alterar o código, leia os arquivos da pasta [`context/`](context/):
 
 - [`context/fluxograma.md`](context/fluxograma.md): fluxo completo do programa, da câmera ao RX gerado, com as funções envolvidas, os arquivos de saída e o modelo de threads.
 - [`context/boas_praticas_python.md`](context/boas_praticas_python.md): regras de estilo, nomenclatura, imports, documentação, erros/logs e testes que todo código novo ou alterado deve seguir.
+- [`context/plano_refatoracao.md`](context/plano_refatoracao.md): tarefas da refatoração em andamento, com regras, estrutura alvo e critérios de aceite. Marque `[x]` ao concluir cada tarefa.
 
 Ao adicionar documentação de contexto (decisões, requisitos, protocolos radiológicos, prompts), crie o arquivo em `context/` e liste-o acima.
 
