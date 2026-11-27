@@ -1,9 +1,7 @@
 """Janela principal: câmera ao vivo, dados do exame, captura e exibição da radiografia."""
 
 import queue
-import sys
 import threading
-import time
 import tkinter as tk
 import traceback
 from datetime import datetime
@@ -13,7 +11,7 @@ from tkinter import messagebox
 import cv2
 from PIL import Image, ImageTk
 
-from raiox import armazenamento, colimacao, config, exames, imagem, paciente
+from raiox import armazenamento, camera, colimacao, config, exames, imagem, paciente
 from raiox.gemini import cliente, pipeline
 
 
@@ -59,58 +57,23 @@ class SistemaRaioX:
     # ------------------------------------------------------------------
     # Câmera
     # ------------------------------------------------------------------
-    def _tentar_abrir(self, indice, backend):
-        """Abre a câmera e espera ela 'acordar'. Retorna (cap, enviando_imagem)."""
-        cap = cv2.VideoCapture(indice, backend) if backend is not None else cv2.VideoCapture(indice)
-        if not cap.isOpened():
-            cap.release()
-            return None, False
-
-        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-
-        for _ in range(30):  # as primeiras imagens costumam vir pretas
-            ret, frame = cap.read()
-            if ret and frame is not None and float(frame.mean()) > 5:
-                return cap, True
-            time.sleep(0.03)
-        return cap, False
-
     def abrir_camera(self):
-        backends = [cv2.CAP_DSHOW, cv2.CAP_MSMF, None] if sys.platform.startswith("win") else [None]
-        indices = [config.CAMERA_INDICE] + [i for i in range(4) if i != config.CAMERA_INDICE]
-
-        reserva = None  # câmera que abriu mas só mandou imagem preta
-        for indice in indices:
-            for backend in backends:
-                cap, enviando = self._tentar_abrir(indice, backend)
-                if cap is None:
-                    continue
-                if enviando:
-                    if reserva is not None:
-                        reserva.release()
-                    return cap
-                if reserva is None:
-                    reserva = cap
-                else:
-                    cap.release()
-
-        if reserva is not None:
+        """Abre a câmera e avisa o usuário se ela estiver preta ou não for encontrada."""
+        cap, estado = camera.abrir_camera()
+        if estado == camera.ESTADO_IMAGEM_PRETA:
             messagebox.showwarning(
                 "Câmera preta",
                 "A câmera abriu, mas está enviando imagem preta.\n\n"
                 "Verifique: tampa ou chave de privacidade da câmera, se outro programa "
                 "(Teams, Zoom, navegador) está usando a câmera, e se há luz no ambiente.",
             )
-            return reserva
-
-        messagebox.showerror(
-            "Erro de câmera",
-            "Não foi possível acessar a câmera.\n"
-            "Verifique se ela está conectada e não está sendo usada por outro programa.",
-        )
-        return None
+        elif estado == camera.ESTADO_NAO_ENCONTRADA:
+            messagebox.showerror(
+                "Erro de câmera",
+                "Não foi possível acessar a câmera.\n"
+                "Verifique se ela está conectada e não está sendo usada por outro programa.",
+            )
+        return cap
 
     # ------------------------------------------------------------------
     # Interface
