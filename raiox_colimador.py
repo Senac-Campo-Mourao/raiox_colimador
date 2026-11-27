@@ -2,13 +2,10 @@ import base64
 import io
 import os
 import queue
-import re
-import subprocess
 import sys
 import threading
 import time
 import traceback
-import unicodedata
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime
@@ -39,7 +36,6 @@ from raiox.config import (  # noqa: E402
     CORTE_SEM_ESPELHO,
     FATOR_LIMIAR_COLIMACAO,
     FORMATO_DATA_HORA,
-    FORMATO_NASCIMENTO,
     INTERVALO_VIDEO_MS,
     LARGURA_MAX_PAINEL,
     MARGEM_COLIMACAO,
@@ -50,43 +46,14 @@ from raiox.config import (  # noqa: E402
     PASTA_BASE,
     TIMEOUT_GEMINI_MS,
 )
+from raiox.armazenamento import abrir_pasta  # noqa: E402
 from raiox.exames import LISTA_EXAMES  # noqa: E402
+from raiox.paciente import data_nascimento_valida, limpar_nome, remover_acentos  # noqa: E402
 
 
 # ----------------------------------------------------------------------
 # Funções auxiliares
 # ----------------------------------------------------------------------
-def remover_acentos(texto):
-    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
-
-
-def limpar_nome(texto):
-    """Gera um nome seguro para usar em pasta/arquivo."""
-    texto = remover_acentos(texto)
-    texto = re.sub(r"[^\w\- ]", "", texto).strip().replace(" ", "_")
-    return texto or "paciente"
-
-
-def data_nascimento_valida(texto):
-    """Campo vazio é aceito; se preenchido, precisa estar em dd/mm/aaaa."""
-    if not texto.strip():
-        return True
-    try:
-        data = datetime.strptime(texto.strip(), FORMATO_NASCIMENTO)
-        return data <= datetime.now()
-    except ValueError:
-        return False
-
-
-def abrir_pasta(caminho):
-    """Abre a pasta no explorador de arquivos do sistema."""
-    caminho = str(caminho)
-    if sys.platform.startswith("win"):
-        os.startfile(caminho)
-    elif sys.platform == "darwin":
-        subprocess.Popen(["open", caminho])
-    else:
-        subprocess.Popen(["xdg-open", caminho])
 
 
 def ajustar_ao_painel(imagem):
