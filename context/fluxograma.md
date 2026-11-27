@@ -1,109 +1,133 @@
 # Fluxograma de funcionamento
 
-Descreve o fluxo atual de `raiox_colimador.py`. Os nomes entre parênteses são funções/métodos do script.
+Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênteses são `módulo.função` dentro do pacote `raiox/` (métodos da janela aparecem como `app.método`).
+
+## Módulos
+
+| Módulo | Responsabilidade |
+|---|---|
+| `raiox_colimador.py` | Ponto de entrada; só chama `raiox.__main__.main()` |
+| `raiox/__main__.py` | `main()`: configura o logging, trata `--testar` e abre a janela |
+| `raiox/config.py` | Constantes ajustáveis (caminhos, modelos, limiares) |
+| `raiox/exames.py` | `LISTA_EXAMES` e `filtrar_exames()` |
+| `raiox/paciente.py` | Limpeza do nome e validação da data de nascimento |
+| `raiox/camera.py` | Abertura da câmera, sem Tkinter |
+| `raiox/colimacao.py` | Detecção, suavização e recorte do campo de luz |
+| `raiox/imagem.py` | Verificação, ajuste e preparação do recorte da foto |
+| `raiox/armazenamento.py` | Caminhos dos arquivos do exame, texto do laudo, abrir pasta |
+| `raiox/gemini/cliente.py` | Chave, cliente, troca de modelo e leitura das respostas |
+| `raiox/gemini/prompts.py` | Textos dos prompts das etapas 1 e 2 |
+| `raiox/gemini/pipeline.py` | Geração da radiografia em duas etapas |
+| `raiox/gemini/diagnostico.py` | `--testar` |
+| `raiox/interface/app.py` | `SistemaRaioX`: janela Tkinter; só interface e orquestração |
 
 ## Visão geral
 
 ```
                     ┌──────────────────────────┐
                     │ python raiox_colimador.py│
+                    │ (ou python -m raiox)     │
                     └────────────┬─────────────┘
-                                 │
+                                 │ __main__.main(): configura o logging
                     ┌────────────▼─────────────┐
                     │  argumento --testar ?    │
                     └──────┬────────────┬──────┘
                        sim │            │ não
-          ┌────────────────▼───┐   ┌────▼──────────────────────┐
-          │ testar_conexao():  │   │ Abre janela Tkinter       │
-          │ checa lib, chave e │   │ (SistemaRaioX)            │
-          │ modelos Gemini     │   │ abrir_camera(): tenta     │
-          │ e encerra          │   │ índices 0-3 / backends    │
-          └────────────────────┘   └────┬──────────────────────┘
+       ┌───────────────────▼───┐   ┌────▼──────────────────────────┐
+       │ diagnostico.          │   │ app.SistemaRaioX              │
+       │ testar_conexao():     │   │ camera.abrir_camera(): tenta  │
+       │ checa lib, chave e    │   │ índices 0-3 / backends e      │
+       │ modelos; encerra      │   │ devolve (cap, estado)         │
+       └───────────────────────┘   │ app.abrir_camera() avisa se   │
+                                   │ "imagem_preta"/"nao_encontrada"│
+                                   └────┬──────────────────────────┘
                                         │
              ┌──────────────────────────▼──────────────────────────┐
-             │ LOOP DE VÍDEO a cada 20 ms (atualizar_video)        │
+             │ LOOP DE VÍDEO a cada 20 ms (app.atualizar_video)    │
              │  lê quadro → espelha (flip) → guarda frame_cru      │
-             │  detectar_colimacao(): limiar no percentil 99,      │
-             │  fechamento/abertura morfológica, maior contorno,   │
-             │  filtro de área 2%–85%, margem de 1,5%              │
-             │  atualizar_colimacao(): suaviza o retângulo         │
-             │  (0,7 anterior + 0,3 novo) e desenha em verde       │
-             │  apenas no preview                                  │
+             │  colimacao.detectar_colimacao(): limiar no          │
+             │  percentil 99, morfologia, maior contorno, área     │
+             │  2%–85%, margem de 1,5%                             │
+             │  colimacao.suavizar_retangulo(): 0,7 anterior +     │
+             │  0,3 novo; retângulo verde só no preview            │
              └──────────────────────────┬──────────────────────────┘
                                         │
              ┌──────────────────────────▼──────────────────────────┐
-             │ Usuário preenche: nome, nascimento, exame (busca    │
-             │ na LISTA_EXAMES), incidência 1/2/3, botão FRATURA   │
-             │ e clica "CAPTURAR E GERAR RX" (salvar_exame)        │
+             │ Usuário preenche: nome, nascimento, exame (busca:   │
+             │ exames.filtrar_exames), incidência 1/2/3, FRATURA   │
+             │ e clica "CAPTURAR E GERAR RX" (app.salvar_exame)    │
              └──────────────────────────┬──────────────────────────┘
                                         │
                          ┌──────────────▼──────────────┐
-                         │ data_nascimento_valida()?   │──não──► aviso, volta ao loop
+                         │ app._entrada_valida():      │──não──► aviso, volta ao loop
+                         │ há quadro? nascimento       │
+                         │ (paciente.data_nascimento_  │
+                         │ valida) ok?                 │
                          └──────────────┬──────────────┘
                                         │ sim
                          ┌──────────────▼──────────────┐
-                         │ verificar_imagem():         │
+                         │ app._imagem_aceita():       │
+                         │ imagem.verificar_imagem()   │
                          │ campo de luz detectado?     │──não──► erro, volta ao loop
-                         └──────────────┬──────────────┘
-                                        │ sim
-                         ┌──────────────▼──────────────┐
-                         │ brilho 40–225 e nitidez     │──não──► "Continuar mesmo assim?"
-                         │ (var. Laplaciano) ≥ 25?     │            │ não → volta ao loop
-                         └──────────────┬──────────────┘            │
+                         │ brilho 40–225 e nitidez ≥25?│──não──► "Continuar mesmo assim?"
+                         └──────────────┬──────────────┘            │ não → volta ao loop
                                         │ sim / continuar ◄─────────┘
                          ┌──────────────▼──────────────┐
-                         │ ajustar_foto(): gama + CLAHE│
-                         │ (canal L) + denoise         │
-                         │ recortar() no retângulo     │
-                         │ desfaz espelho (flip)       │
-                         │ salva _CORTE.png            │
+                         │ imagem.preparar_recorte():  │
+                         │ ajustar_foto (gama + CLAHE  │
+                         │ + denoise) → recortar →     │
+                         │ desfaz espelho              │
+                         │ armazenamento.caminhos_do_  │
+                         │ exame() → app._gravar_      │
+                         │ recorte(): _CORTE.png       │
                          │ congela a tela no recorte   │
                          └──────────────┬──────────────┘
                                         │
                          ┌──────────────▼──────────────┐
-                         │ gemini_configurado()?       │──não──► só o recorte fica salvo
-                         │ (lib + chave)               │         (botão Voltar liberado)
-                         └──────────────┬──────────────┘
+                         │ cliente.gemini_configurado()│──não──► só o recorte fica salvo
+                         │ (lib + chave)               │         (app._avisar_gemini_nao_
+                         └──────────────┬──────────────┘          configurado)
                                         │ sim → thread em 2º plano
-                                        │ (gerar_em_segundo_plano)
+                                        │ (app.gerar_em_segundo_plano)
              ┌──────────────────────────▼──────────────────────────┐
-             │ gerar_radiografia_simulada()                        │
+             │ pipeline.gerar_radiografia_simulada()               │
              │                                                     │
-             │ ETAPA 1: MODELOS_VISAO (gemini-2.5-flash, texto)    │
-             │  foto → análise estruturada:                        │
-             │  BODY_PART_AND_SIDE, ACTUAL_PROJECTION_AND_ROTATION,│
-             │  BONE_OVERLAP_AND_GEOMETRY, COLLIMATION_CUTOFFS,    │
-             │  MARKER, PATHOLOGY_MODE (+ osso/tipo de fratura)    │
+             │ ETAPA 1: pipeline.analisar_posicionamento()         │
+             │  MODELOS_VISAO (gemini-2.5-flash, texto)            │
+             │  prompts.montar_prompt_etapa_1 + SISTEMA_ETAPA_1    │
+             │  foto → BODY_PART_AND_SIDE, ACTUAL_PROJECTION_AND_  │
+             │  ROTATION, BONE_OVERLAP_AND_GEOMETRY, COLLIMATION_  │
+             │  CUTOFFS, MARKER, PATHOLOGY_MODE (+ fratura)        │
              │                                                     │
-             │ ETAPA 2: MODELOS_IMAGEM (gemini-2.5-flash-image)    │
+             │ ETAPA 2: pipeline.gerar_imagem()                    │
+             │  MODELOS_IMAGEM (gemini-2.5-flash-image)            │
+             │  prompts.montar_prompt_etapa_2(análise, fratura)    │
              │  foto + análise → radiografia DR: fundo preto,      │
-             │  ossos brancos, partes moles cinza-escuro, mesma    │
-             │  pose e erros de posicionamento, marcador R/L,      │
-             │  fratura opcional                                   │
+             │  ossos brancos, mesma pose e erros, marcador R/L    │
              │                                                     │
-             │ _com_reserva(): tenta cada modelo da lista, com     │
-             │ 1 repetição após 4 s em caso de 503/sobrecarga      │
+             │ cliente.com_reserva(): tenta cada modelo da lista,  │
+             │ com 1 repetição após 4 s em caso de 503             │
              └──────────────────────────┬──────────────────────────┘
                                         │
                          ┌──────────────▼──────────────┐
-                         │ sucesso?                    │──não──► messagebox com erro
-                         └──────────────┬──────────────┘         (traduzir_erro), descongela
-                                        │ sim
+                         │ sucesso?                    │──não──► log + messagebox com erro
+                         └──────────────┬──────────────┘         (cliente.traduzir_erro),
+                                        │ sim                     descongela
                          ┌──────────────▼──────────────┐
                          │ salva _RX.png (PNG) e       │
-                         │ _LAUDO.txt (cabeçalho +     │
-                         │ análise da etapa 1)         │
+                         │ _LAUDO.txt (armazenamento.  │
+                         │ montar_laudo)               │
                          │ fila_resultado → interface  │
-                         │ (verificar_fila_resultado,  │
-                         │ a cada 300 ms) mostra o RX  │
+                         │ (app.verificar_fila_        │
+                         │ resultado, a cada 300 ms)   │
                          └──────────────┬──────────────┘
                                         │
-                     "VOLTAR PARA A CÂMERA" (descongelar) → volta ao loop de vídeo
+                     "VOLTAR PARA A CÂMERA" (app.descongelar) → volta ao loop de vídeo
 ```
 
 ## Arquivos de saída
 
-Cada captura grava em `exames/<nome_paciente>/<AAAA-MM-DD>/`:
+Cada captura grava em `exames/<nome_paciente>/<AAAA-MM-DD>/` (`armazenamento.caminhos_do_exame`):
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -117,12 +141,21 @@ Cada captura grava em `exames/<nome_paciente>/<AAAA-MM-DD>/`:
 - A chamada ao Gemini roda em uma thread `daemon`. Ela não toca na interface: devolve o resultado por `queue.Queue` (`fila_resultado`), que a thread principal consome com `root.after(300, ...)`.
 - `self.processando` impede uma segunda captura enquanto a geração está em andamento.
 
+## Logging
+
+`main()` configura o `logging` (nível INFO, saída no terminal). Ficam registrados: falhas de cada modelo Gemini (WARNING), a análise da etapa 1 e o caminho do RX salvo (INFO), erros no laço de vídeo e na geração (ERROR, com traceback). A chave nunca é registrada. O `--testar` continua usando `print`, porque a saída dele é o próprio relatório.
+
 ## Dados do paciente
 
 **Decisão do projeto:** o nome e a data de nascimento do paciente servem apenas para identificar e organizar os arquivos salvos. Eles **não** devem ser usados no processamento da imagem nem enviados ao Gemini.
 
 Situação atual do código:
 
-- **Nome:** passa por `limpar_nome()` e vira a pasta (`exames/<nome>/`) e parte do nome dos arquivos.
-- **Data de nascimento:** só é validada (`data_nascimento_valida()`). Hoje não aparece em nenhum arquivo salvo.
+- **Nome:** passa por `paciente.limpar_nome()` e vira a pasta (`exames/<nome>/`) e parte do nome dos arquivos.
+- **Data de nascimento:** só é validada (`paciente.data_nascimento_valida()`). Hoje não aparece em nenhum arquivo salvo.
 - **Exame selecionado na lista:** não entra no prompt nem no nome do arquivo. A anatomia é deduzida pelo Gemini apenas a partir da foto.
+
+## Limitações conhecidas
+
+- **Campo de luz pequeno com fundo claro:** nas fotos de teste `cranio_ap`, `cranio_pa` e `cervical_ap` (`tests/dados/fotos/`), a detecção não encontra o campo. O limiar é 80% do percentil 99 do brilho; a camiseta branca e a parede clara passam do limiar junto com a luz, e a região detectada fica grande demais ou se funde com o fundo. Os testes registram esse comportamento como está; corrigir é uma mudança de funcionalidade.
+- **Nitidez nas fotos de coluna lombar:** as quatro fotos de lombar geram o aviso "possivelmente desfocada" (nitidez 4–10, limite 25). O campo de luz sobre a roupa lisa tem pouca textura; o limite pode precisar de ajuste.

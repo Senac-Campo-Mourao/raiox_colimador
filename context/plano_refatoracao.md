@@ -171,6 +171,7 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
   - `_com_reserva`: capturar os erros da biblioteca (`google.genai.errors.APIError` e erros de rede). Confirmar os nomes na versão instalada antes de usar.
   - `_texto_da_resposta`: capturar só o que `resposta.text` pode lançar.
   - Manter amplo, com `logger.exception`, apenas no laço de vídeo e na thread de geração.
+- **Feito de outro jeito:** `com_reserva` continuou com `except Exception` (comentado). A biblioteca lança erros de vários pacotes (`google.genai.errors`, `httpx2`, `pydantic`) além dos `RuntimeError` das próprias etapas; restringir a captura faria algumas falhas deixarem de tentar o modelo reserva, o que mudaria o comportamento. `texto_da_resposta` passou a capturar só `AttributeError`, `TypeError` e `ValueError`, e `abrir_pasta_exame` só `OSError`.
 
 ### [x] T3.3 Estilo e documentação
 - Rodar `ruff format` e corrigir o `ruff check`.
@@ -183,11 +184,13 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
 ## Fase 4: Validação e documentação
 
 ### [ ] T4.1 Validação final
+- **Parte automática concluída:** `pytest` (131 testes), `ruff check .` e `ruff format --check .` passam; o ponto de entrada e o `--testar` foram testados com o Gemini simulado.
+- **Pendente (usuário):** rodar o `--testar` real e o teste manual com a câmera, abaixo.
 - `pytest` e `ruff check` passam.
 - `python raiox_colimador.py --testar` funciona.
 - **Teste manual (usuário):** abrir com a câmera, capturar com e sem fratura, conferir o RX, o laudo e os nomes dos arquivos em `exames/`.
 
-### [ ] T4.2 Atualizar o contexto
+### [x] T4.2 Atualizar o contexto
 - Atualizar [fluxograma.md](fluxograma.md) com os novos módulos.
 - Atualizar a tabela de estrutura e os comandos (`pytest`, `ruff`) no [AGENTS.md](../AGENTS.md).
 - Remover de [boas_praticas_python.md](boas_praticas_python.md) as divergências que deixaram de existir.
@@ -202,3 +205,5 @@ Mudanças de funcionalidade, para depois da refatoração e em tarefas próprias
 - Incluir o exame selecionado no nome do arquivo. Decisão pendente do usuário.
 - Remover `_FRATURA` do nome do arquivo, porque ele entrega o gabarito ao aluno.
 - Mover os prompts para arquivos de texto editáveis sem mexer no código.
+- Melhorar a detecção do campo de luz pequeno com fundo claro: falha nas fotos `cranio_ap`, `cranio_pa` e `cervical_ap` (veja "Limitações conhecidas" em [fluxograma.md](fluxograma.md)).
+- Rever `NITIDEZ_MIN`: as quatro fotos de coluna lombar geram aviso de desfoque (nitidez 4–10, limite 25).

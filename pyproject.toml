@@ -16,3 +16,7 @@ select = ["E", "F", "W", "I", "N", "B", "UP"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+
+[tool.ruff.format]
+# Os exemplos de código nos .md de context/ são didáticos; não reformatar.
+exclude = ["*.md"]

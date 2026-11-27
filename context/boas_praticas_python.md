@@ -151,13 +151,22 @@ Regras que todo código novo ou alterado neste repositório deve seguir. Baseada
           ...
   ```
 
+## Verificação automática
+
+O `ruff` (configurado em `pyproject.toml`) verifica boa parte destas regras: tamanho de linha (99), ordem dos imports, nomes (PEP 8), erros comuns (`B`) e sintaxe moderna (`UP`). Rode antes de concluir qualquer mudança:
+
+```bash
+ruff check . && ruff format --check . && pytest
+```
+
 ## Situação atual do código
 
-`raiox_colimador.py` ainda não segue todas estas regras. Divergências conhecidas:
+Depois da refatoração (veja [plano_refatoracao.md](plano_refatoracao.md)), o código segue estas regras, com estas exceções deliberadas:
 
-- usa `print()` em vez de `logging` (`_com_reserva`, `gerar_radiografia_simulada`);
-- tem `except Exception` amplo em alguns pontos (`_com_reserva`, `_texto_da_resposta`);
-- concentra tudo em um único arquivo de cerca de 1000 linhas;
-- não há `requirements.txt` nem testes automatizados.
-
-Ao mexer em um trecho, aplique as regras nele. Não reescreva o arquivo inteiro sem um pedido explícito.
+- **`except Exception` amplo** só em fronteiras que não podem parar, sempre com comentário explicando o motivo:
+  - `cliente.com_reserva`: qualquer falha de um modelo (API, rede, timeout, resposta inválida) deve levar ao próximo modelo;
+  - a thread de geração e o laço de vídeo em `interface/app.py`, com `logger.exception`;
+  - `gemini/diagnostico.py`, que precisa relatar qualquer falha.
+- **`print`** só em `gemini/diagnostico.py` (`--testar`), cuja saída é o próprio relatório.
+- **`prompts.py`** desliga o limite de linha (`# ruff: noqa: E501`): os textos dos prompts não podem ser quebrados sem mudar o conteúdo.
+- **`SistemaRaioX.criar_interface`** é longa porque monta todos os widgets da janela. Dividi-la é opcional.
