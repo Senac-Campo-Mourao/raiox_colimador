@@ -1,0 +1,30 @@
+# Segredos
+gemini_key.txt
+gemini*key*.txt*
+.env
+
+# Exames gerados em tempo de execução (dados de pacientes)
+exames/
+
+# Ambiente virtual
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Ferramentas
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

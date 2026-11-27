@@ -1,0 +1,6 @@
+# Dependências diretas do raiox_colimador.py (testado com Python 3.14.4)
+# Instalar: uv pip install -r requirements.txt
+google-genai==3.6.1
+numpy==2.5.5
+opencv-python==5.1.0.95
+pillow==13.0.0
