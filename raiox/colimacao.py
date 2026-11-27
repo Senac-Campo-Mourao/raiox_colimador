@@ -43,3 +43,17 @@ def detectar_colimacao(frame):
 def recortar(frame, rect):
     x, y, w, h = rect
     return frame[y:y + h, x:x + w].copy()
+
+
+def suavizar_retangulo(anterior, novo):
+    """Retorna a média ponderada entre o retângulo anterior e o novo, para ele não tremer.
+
+    :param anterior: Retângulo ``(x, y, w, h)`` suavizado até agora, ou ``None``.
+    :param novo: Retângulo detectado no quadro atual.
+    """
+    if anterior is None:
+        return novo
+    return tuple(
+        int(config.SUAVIZACAO_PESO_ANTERIOR * a + config.SUAVIZACAO_PESO_NOVO * b)
+        for a, b in zip(anterior, novo)
+    )

@@ -130,3 +130,20 @@ def test_ajustar_ao_painel_reduz_imagem_grande_mantendo_proporcao():
 def test_ajustar_ao_painel_nao_amplia_imagem_pequena():
     pequena = np.zeros((100, 50, 3), dtype=np.uint8)
     assert imagem.ajustar_ao_painel(pequena).shape == pequena.shape
+
+
+# ----------------------------------------------------------------------
+# suavizar_retangulo
+# ----------------------------------------------------------------------
+def test_suavizar_sem_anterior_devolve_o_novo():
+    assert colimacao.suavizar_retangulo(None, (1, 2, 3, 4)) == (1, 2, 3, 4)
+
+
+def test_suavizar_igual_a_formula_original_para_todos_os_pixels():
+    """A fórmula original era ``int(0.7 * a + 0.3 * b)``; o arredondamento deve ser idêntico."""
+    valores = range(0, 1300, 7)
+    for a in valores:
+        anterior = (a, a, a, a)
+        for b in valores:
+            esperado = int(0.7 * a + 0.3 * b)
+            assert colimacao.suavizar_retangulo(anterior, (b, b, b, b)) == (esperado,) * 4

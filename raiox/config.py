@@ -27,6 +27,10 @@ AREA_MAX_COLIMACAO = 0.85       # fração máxima da imagem
 MARGEM_COLIMACAO = 0.015        # corta um pouco da borda difusa da luz
 CORTE_SEM_ESPELHO = True        # a tela é espelhada; o recorte enviado sai na orientação real da câmera
 MOSTRAR_RETANGULO_COLIMACAO = True
+# Suavização do retângulo entre quadros (os dois pesos devem somar 1).
+# Mais peso no anterior = retângulo mais estável, porém mais lento para acompanhar.
+SUAVIZACAO_PESO_ANTERIOR = 0.7
+SUAVIZACAO_PESO_NOVO = 0.3
 
 # Verificação da imagem (ajuste conforme a sua câmera/iluminação)
 BRILHO_MIN = 40       # média de cinza do recorte (0-255)

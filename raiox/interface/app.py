@@ -247,11 +247,7 @@ class SistemaRaioX:
             self.rect_colimacao = None
             self.status_colimacao.set("Colimação: campo de luz não detectado.")
         else:
-            if self.rect_colimacao is None:
-                self.rect_colimacao = rect
-            else:
-                self.rect_colimacao = tuple(
-                    int(0.7 * a + 0.3 * b) for a, b in zip(self.rect_colimacao, rect))
+            self.rect_colimacao = colimacao.suavizar_retangulo(self.rect_colimacao, rect)
             _, _, w, h = self.rect_colimacao
             self.status_colimacao.set(f"Colimação detectada: {w}x{h} px")
 
