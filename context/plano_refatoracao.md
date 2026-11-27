@@ -129,30 +129,30 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
 
 ## Fase 2: Separar a lógica da interface
 
-### [ ] T2.1 `camera.py`
+### [x] T2.1 `camera.py`
 - Tirar `_tentar_abrir` e `abrir_camera` da classe da interface.
 - A função de abertura **não** mostra `messagebox`: devolve a câmera e um estado (`ok`, `imagem_preta`, `nao_encontrada`). A interface decide qual mensagem mostrar.
 - **Aceite:** testes com `cv2.VideoCapture` falso cobrem os três estados.
 
-### [ ] T2.2 `armazenamento.py`
+### [x] T2.2 `armazenamento.py`
 - Função pura que, a partir do nome, incidência, fratura e data/hora, devolve a pasta e os caminhos `_CORTE.png`, `_RX.png` e `_LAUDO.txt`.
 - Função que monta o texto do laudo (cabeçalho + análise).
 - Mover `abrir_pasta`.
 - **Aceite:** testes confirmam que os nomes gerados são idênticos aos atuais (`RX_<nome>_INC<n>[_FRATURA]_<hhmmss>_...`).
 
-### [ ] T2.3 Busca de exames
+### [x] T2.3 Busca de exames
 - Extrair a filtragem de `SistemaRaioX.filtrar_exames` para a função pura `exames.filtrar_exames(lista, termo)`.
 - **Aceite:** testes com acentos, maiúsculas e várias palavras.
 
-### [ ] T2.4 Suavização da colimação
+### [x] T2.4 Suavização da colimação
 - Extrair a média ponderada (0,7 anterior + 0,3 novo) de `atualizar_colimacao` para `colimacao.suavizar_retangulo(anterior, novo)`, com o peso em `config.py`.
 
-### [ ] T2.5 Preparação da captura
+### [x] T2.5 Preparação da captura
 - Extrair de `salvar_exame` a sequência verificar → ajustar → recortar → desfazer espelho para uma função `preparar_recorte(frame, rect)` fora da interface.
 - `salvar_exame` fica só com: ler os campos, mostrar diálogos, chamar as funções, atualizar a tela.
 - **Aceite:** `salvar_exame` com menos de 50 linhas; `preparar_recorte` testada.
 
-### [ ] T2.6 Dividir o pipeline Gemini
+### [x] T2.6 Dividir o pipeline Gemini
 - `prompts.py`: constantes e funções `montar_prompt_etapa_1(com_fratura)`, `montar_prompt_etapa_2(analise, com_fratura)`, `sistema_etapa_1()`.
 - `pipeline.py`: `analisar_posicionamento()` (etapa 1), `gerar_imagem()` (etapa 2) e `gerar_radiografia_simulada()` chamando as duas e salvando o PNG.
 - **Aceite:** o teste de instantâneo dos prompts (T0.6) continua passando sem alterar os arquivos de referência.

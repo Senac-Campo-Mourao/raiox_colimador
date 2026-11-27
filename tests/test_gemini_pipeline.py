@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 from raiox import config
-from raiox.gemini import cliente, pipeline
+from raiox.gemini import cliente, pipeline, prompts
 from tests.conftest import (
     PASTA_DADOS,
     ClienteFalso,
@@ -167,3 +167,19 @@ def test_etapa_2_sem_imagem_gera_erro_com_a_resposta_do_modelo(monkeypatch, foto
     )
     with pytest.raises(RuntimeError, match="O modelo não devolveu imagem. Resposta: não posso"):
         gerar(foto)
+
+
+# ----------------------------------------------------------------------
+# Montagem dos prompts, sem passar pelo pipeline
+# ----------------------------------------------------------------------
+@pytest.mark.parametrize(("com_fratura", "modo"), [(False, "normal"), (True, "fratura")])
+def test_montar_prompts_diretamente(com_fratura, modo):
+    assert prompts.montar_prompt_etapa_1(com_fratura) == (
+        PASTA_PROMPTS / f"etapa1_{modo}.txt"
+    ).read_text(encoding="utf-8")
+    assert prompts.SISTEMA_ETAPA_1 == (PASTA_PROMPTS / f"etapa1_sistema_{modo}.txt").read_text(
+        encoding="utf-8"
+    )
+    assert prompts.montar_prompt_etapa_2(ANALISE_FALSA, com_fratura) == (
+        PASTA_PROMPTS / f"etapa2_{modo}.txt"
+    ).read_text(encoding="utf-8")
