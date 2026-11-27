@@ -12,7 +12,6 @@ from datetime import datetime
 from pathlib import Path
 
 import cv2
-import numpy as np
 from PIL import Image, ImageTk
 
 # Requisitos: pip install opencv-python numpy pillow google-genai
@@ -26,129 +25,22 @@ except ImportError:
     GENAI_OK = False
 
 from raiox.config import (  # noqa: E402
-    ALTURA_MAX_PAINEL,
-    AREA_MAX_COLIMACAO,
-    AREA_MIN_COLIMACAO,
-    BRILHO_MAX,
-    BRILHO_MIN,
     CAMERA_INDICE,
     CAMINHO_CHAVE,
     CORTE_SEM_ESPELHO,
-    FATOR_LIMIAR_COLIMACAO,
     FORMATO_DATA_HORA,
     INTERVALO_VIDEO_MS,
-    LARGURA_MAX_PAINEL,
-    MARGEM_COLIMACAO,
     MODELOS_IMAGEM,
     MODELOS_VISAO,
     MOSTRAR_RETANGULO_COLIMACAO,
-    NITIDEZ_MIN,
     PASTA_BASE,
     TIMEOUT_GEMINI_MS,
 )
 from raiox.armazenamento import abrir_pasta  # noqa: E402
+from raiox.colimacao import detectar_colimacao, recortar  # noqa: E402
+from raiox.imagem import ajustar_ao_painel, ajustar_foto, verificar_imagem  # noqa: E402
 from raiox.exames import LISTA_EXAMES  # noqa: E402
 from raiox.paciente import data_nascimento_valida, limpar_nome, remover_acentos  # noqa: E402
-
-
-# ----------------------------------------------------------------------
-# Funções auxiliares
-# ----------------------------------------------------------------------
-
-
-def ajustar_ao_painel(imagem):
-    """Reduz a imagem (se necessário) para caber no painel de exibição."""
-    h, w = imagem.shape[:2]
-    escala = min(LARGURA_MAX_PAINEL / w, ALTURA_MAX_PAINEL / h, 1.0)
-    if escala < 1.0:
-        imagem = cv2.resize(imagem, (int(w * escala), int(h * escala)), interpolation=cv2.INTER_AREA)
-    return imagem
-
-
-# ----------------------------------------------------------------------
-# Colimação: detecta e recorta o campo de luz do colimador
-# ----------------------------------------------------------------------
-def detectar_colimacao(frame):
-    """Retorna (x, y, w, h) do campo de luz do colimador ou None se não achar."""
-    h, w = frame.shape[:2]
-    cinza = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    cinza = cv2.GaussianBlur(cinza, (0, 0), 3)
-
-    p99 = float(np.percentile(cinza, 99))
-    if p99 < 90:  # sem luz de campo acesa
-        return None
-
-    _, binaria = cv2.threshold(cinza, int(p99 * FATOR_LIMIAR_COLIMACAO), 255, cv2.THRESH_BINARY)
-
-    # fecha buracos escuros dentro do campo (cabelo, sombra da janela, etc.)
-    k = max(15, int(min(h, w) * 0.06)) | 1
-    binaria = cv2.morphologyEx(binaria, cv2.MORPH_CLOSE,
-                               cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
-    # remove manchas pequenas
-    binaria = cv2.morphologyEx(binaria, cv2.MORPH_OPEN,
-                               cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7)))
-
-    contornos, _ = cv2.findContours(binaria, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if not contornos:
-        return None
-
-    maior = max(contornos, key=cv2.contourArea)
-    fracao = cv2.contourArea(maior) / float(h * w)
-    if not (AREA_MIN_COLIMACAO <= fracao <= AREA_MAX_COLIMACAO):
-        return None
-
-    x, y, cw, ch = cv2.boundingRect(maior)
-    m = int(min(cw, ch) * MARGEM_COLIMACAO)
-    return (x + m, y + m, max(1, cw - 2 * m), max(1, ch - 2 * m))
-
-
-def recortar(frame, rect):
-    x, y, w, h = rect
-    return frame[y:y + h, x:x + w].copy()
-
-
-# ----------------------------------------------------------------------
-# Etapas do pipeline: verificação e ajuste da fotografia
-# ----------------------------------------------------------------------
-def verificar_imagem(frame, rect):
-    """
-    Verifica se a fotografia está adequada.
-    Retorna (erro_fatal, avisos): erro_fatal impede o prosseguimento;
-    avisos permitem continuar se o usuário quiser.
-    """
-    if rect is None:
-        return "O campo de luz do colimador não foi detectado.", []
-
-    avisos = []
-    corte = recortar(frame, rect)
-    cinza = cv2.cvtColor(corte, cv2.COLOR_BGR2GRAY)
-
-    brilho = float(cinza.mean())
-    if brilho < BRILHO_MIN:
-        avisos.append(f"Imagem muito escura (brilho {brilho:.0f}).")
-    elif brilho > BRILHO_MAX:
-        avisos.append(f"Imagem muito clara/estourada (brilho {brilho:.0f}).")
-
-    nitidez = float(cv2.Laplacian(cinza, cv2.CV_64F).var())
-    if nitidez < NITIDEZ_MIN:
-        avisos.append(f"Imagem possivelmente desfocada (nitidez {nitidez:.0f}).")
-
-    return None, avisos
-
-
-def ajustar_foto(frame):
-    """Ajusta iluminação e qualidade: gama para equilibrar o brilho, CLAHE na luminância e leve redução de ruído."""
-    lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
-    l, a, b = cv2.split(lab)
-
-    media = float(np.clip(l.mean(), 1.0, 254.0)) / 255.0
-    gama = float(np.clip(np.log(0.5) / np.log(media), 0.6, 1.6))
-    lut = np.array([((i / 255.0) ** gama) * 255.0 for i in range(256)]).astype(np.uint8)
-    l = cv2.LUT(l, lut)
-
-    l = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(l)
-    ajustada = cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2BGR)
-    return cv2.fastNlMeansDenoisingColored(ajustada, None, 3, 3, 7, 21)
 
 
 # ----------------------------------------------------------------------

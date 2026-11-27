@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
-import raiox_colimador as rc
+from raiox import colimacao, config, imagem
 from tests.conftest import PASTA_DADOS, fotos_de_teste, ler_foto, quadro_sintetico
 
 ESPERADO_COLIMACAO = json.loads(
@@ -20,28 +20,28 @@ ESPERADO_COLIMACAO = json.loads(
 def test_detecta_retangulo_claro_descontando_a_margem():
     """O desfoque antes do limiar encolhe cada borda em alguns pixels."""
     x, y, w, h = 100, 80, 200, 150
-    margem = int(min(w, h) * rc.MARGEM_COLIMACAO)
+    margem = int(min(w, h) * config.MARGEM_COLIMACAO)
     esperado = np.array([x + margem, y + margem, w - 2 * margem, h - 2 * margem])
-    detectado = np.array(rc.detectar_colimacao(quadro_sintetico((x, y, w, h))))
+    detectado = np.array(colimacao.detectar_colimacao(quadro_sintetico((x, y, w, h))))
     assert np.abs(detectado - esperado).max() <= 4
 
 
 def test_sem_luz_acesa_nao_detecta_nada():
-    assert rc.detectar_colimacao(quadro_sintetico(None, fundo=60)) is None
+    assert colimacao.detectar_colimacao(quadro_sintetico(None, fundo=60)) is None
 
 
 def test_campo_pequeno_demais_nao_e_aceito():
-    assert rc.detectar_colimacao(quadro_sintetico((10, 10, 40, 40))) is None
+    assert colimacao.detectar_colimacao(quadro_sintetico((10, 10, 40, 40))) is None
 
 
 def test_campo_grande_demais_nao_e_aceito():
-    assert rc.detectar_colimacao(quadro_sintetico((0, 0, 640, 470))) is None
+    assert colimacao.detectar_colimacao(quadro_sintetico((0, 0, 640, 470))) is None
 
 
 @pytest.mark.parametrize("nome", fotos_de_teste())
 def test_deteccao_nas_fotos_reais_igual_a_referencia(nome):
     esperado = ESPERADO_COLIMACAO[nome]
-    retangulo = rc.detectar_colimacao(ler_foto(nome))
+    retangulo = colimacao.detectar_colimacao(ler_foto(nome))
     assert (list(retangulo) if retangulo else None) == esperado["retangulo"]
 
 
@@ -49,7 +49,7 @@ def test_deteccao_nas_fotos_reais_igual_a_referencia(nome):
 # verificar_imagem
 # ----------------------------------------------------------------------
 def test_sem_retangulo_e_erro_fatal():
-    erro, avisos = rc.verificar_imagem(quadro_sintetico(), None)
+    erro, avisos = imagem.verificar_imagem(quadro_sintetico(), None)
     assert erro == "O campo de luz do colimador não foi detectado."
     assert avisos == []
 
@@ -62,22 +62,22 @@ def _quadro_texturizado(media):
 
 
 def test_imagem_boa_nao_gera_avisos():
-    assert rc.verificar_imagem(_quadro_texturizado(128), (0, 0, 200, 200)) == (None, [])
+    assert imagem.verificar_imagem(_quadro_texturizado(128), (0, 0, 200, 200)) == (None, [])
 
 
 def test_imagem_escura_gera_aviso():
-    _, avisos = rc.verificar_imagem(_quadro_texturizado(25), (0, 0, 200, 200))
+    _, avisos = imagem.verificar_imagem(_quadro_texturizado(25), (0, 0, 200, 200))
     assert avisos == ["Imagem muito escura (brilho 25)."]
 
 
 def test_imagem_estourada_gera_aviso():
-    _, avisos = rc.verificar_imagem(_quadro_texturizado(235), (0, 0, 200, 200))
+    _, avisos = imagem.verificar_imagem(_quadro_texturizado(235), (0, 0, 200, 200))
     assert avisos == ["Imagem muito clara/estourada (brilho 235)."]
 
 
 def test_imagem_lisa_gera_aviso_de_desfoque():
     lisa = np.full((200, 200, 3), 128, dtype=np.uint8)
-    _, avisos = rc.verificar_imagem(lisa, (0, 0, 200, 200))
+    _, avisos = imagem.verificar_imagem(lisa, (0, 0, 200, 200))
     assert avisos == ["Imagem possivelmente desfocada (nitidez 0)."]
 
 
@@ -85,7 +85,7 @@ def test_imagem_lisa_gera_aviso_de_desfoque():
 def test_verificacao_nas_fotos_reais_igual_a_referencia(nome):
     esperado = ESPERADO_COLIMACAO[nome]
     quadro = ler_foto(nome)
-    erro, avisos = rc.verificar_imagem(quadro, rc.detectar_colimacao(quadro))
+    erro, avisos = imagem.verificar_imagem(quadro, colimacao.detectar_colimacao(quadro))
     assert erro == esperado["erro"]
     assert avisos == esperado["avisos"]
 
@@ -95,7 +95,7 @@ def test_verificacao_nas_fotos_reais_igual_a_referencia(nome):
 # ----------------------------------------------------------------------
 def test_ajustar_foto_mantem_formato_e_clareia_imagem_escura():
     quadro = ler_foto("lombar.jpeg")
-    ajustada = rc.ajustar_foto(quadro)
+    ajustada = imagem.ajustar_foto(quadro)
     assert ajustada.shape == quadro.shape
     assert ajustada.dtype == np.uint8
     assert ajustada.mean() > quadro.mean()
@@ -104,8 +104,8 @@ def test_ajustar_foto_mantem_formato_e_clareia_imagem_escura():
 def test_recorte_final_igual_a_referencia():
     """Ajuste + recorte + desfazer espelho, como em salvar_exame."""
     quadro = ler_foto("mao.jpeg")
-    retangulo = rc.detectar_colimacao(quadro)
-    corte = cv2.flip(rc.recortar(rc.ajustar_foto(quadro), retangulo), 1)
+    retangulo = colimacao.detectar_colimacao(quadro)
+    corte = cv2.flip(colimacao.recortar(imagem.ajustar_foto(quadro), retangulo), 1)
     referencia = cv2.imread(str(PASTA_DADOS / "esperado" / "recorte_mao.png"))
     assert corte.shape == referencia.shape
     assert np.abs(corte.astype(int) - referencia.astype(int)).max() <= 1
@@ -113,7 +113,7 @@ def test_recorte_final_igual_a_referencia():
 
 def test_recortar_devolve_copia_com_o_tamanho_do_retangulo():
     quadro = quadro_sintetico()
-    corte = rc.recortar(quadro, (10, 20, 30, 40))
+    corte = colimacao.recortar(quadro, (10, 20, 30, 40))
     assert corte.shape == (40, 30, 3)
     corte[:] = 0
     assert quadro[20:60, 10:40].mean() > 0
@@ -121,12 +121,12 @@ def test_recortar_devolve_copia_com_o_tamanho_do_retangulo():
 
 def test_ajustar_ao_painel_reduz_imagem_grande_mantendo_proporcao():
     grande = np.zeros((1440, 1240, 3), dtype=np.uint8)
-    reduzida = rc.ajustar_ao_painel(grande)
-    assert reduzida.shape[0] <= rc.ALTURA_MAX_PAINEL
-    assert reduzida.shape[1] <= rc.LARGURA_MAX_PAINEL
+    reduzida = imagem.ajustar_ao_painel(grande)
+    assert reduzida.shape[0] <= config.ALTURA_MAX_PAINEL
+    assert reduzida.shape[1] <= config.LARGURA_MAX_PAINEL
     assert reduzida.shape[:2] == (720, 620)
 
 
 def test_ajustar_ao_painel_nao_amplia_imagem_pequena():
     pequena = np.zeros((100, 50, 3), dtype=np.uint8)
-    assert rc.ajustar_ao_painel(pequena).shape == pequena.shape
+    assert imagem.ajustar_ao_painel(pequena).shape == pequena.shape
