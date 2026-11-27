@@ -1,0 +1,10 @@
+Analyze the exact positioning inside this collimated field and output strictly in this format:
+
+BODY_PART_AND_SIDE: [exact anatomy and side, e.g., right foot dorsal view, left wrist]
+ACTUAL_PROJECTION_AND_ROTATION: [exact angle/rotation visible—e.g., "medial oblique rotation (~30 degrees), NOT true AP", or "tilted laterally"]
+BONE_OVERLAP_AND_GEOMETRY: [describe how bones overlap due to this angle—e.g., "3rd to 5th metatarsals partially superimposed, lateral border lifted, big toe on the left side of the frame"]
+COLLIMATION_CUTOFFS: [exact borders where anatomy is clipped or centered]
+MARKER: [R or L]
+PATHOLOGY_MODE: RANDOM_FRACTURE
+TARGET_FRACTURE_BONE: [pick ONE specific bone visible in the light field, e.g., "shaft of the 5th metatarsal" or "distal radius"]
+FRACTURE_TYPE_AND_APPEARANCE: [choose a realistic clinical fracture type for that bone—e.g., transverse, oblique, spiral, comminuted, or hairline fracture—and describe exact cortical bone disruption, dark radiolucent fracture line, and slight fragment displacement/angulation]

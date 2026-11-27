@@ -1,0 +1,168 @@
+"""Testes do pipeline de geração da radiografia (Gemini simulado)."""
+
+import os
+
+import pytest
+from PIL import Image
+
+import raiox_colimador as rc
+from tests.conftest import (
+    PASTA_DADOS,
+    ClienteFalso,
+    png_falso,
+    resposta_imagem,
+    resposta_texto,
+)
+
+PASTA_PROMPTS = PASTA_DADOS / "esperado" / "prompts"
+ANALISE_FALSA = "BODY_PART_AND_SIDE: right hand\nMARKER: R"
+
+
+@pytest.fixture
+def foto(tmp_path):
+    """Retorna o caminho de um recorte PNG de entrada."""
+    caminho = tmp_path / "corte.png"
+    caminho.write_bytes(png_falso())
+    return caminho
+
+
+def usar_cliente(monkeypatch, respostas):
+    """Substitui o cliente Gemini por um falso e o retorna."""
+    cliente = ClienteFalso(respostas)
+    monkeypatch.setattr(rc, "_criar_cliente", lambda: cliente)
+    return cliente
+
+
+def gerar(foto, com_fratura=False):
+    """Executa o pipeline e retorna (análise, caminho da radiografia)."""
+    saida = foto.with_name("rx.png")
+    analise = rc.gerar_radiografia_simulada(str(foto), str(saida), com_fratura=com_fratura)
+    return analise, saida
+
+
+def comparar_com_referencia(nome, texto):
+    """Compara o texto com o arquivo de referência.
+
+    Com ``ATUALIZAR_PROMPTS=1`` no ambiente, grava o arquivo em vez de comparar.
+    """
+    arquivo = PASTA_PROMPTS / nome
+    if os.environ.get("ATUALIZAR_PROMPTS") == "1":
+        PASTA_PROMPTS.mkdir(parents=True, exist_ok=True)
+        arquivo.write_text(texto, encoding="utf-8")
+    assert texto == arquivo.read_text(encoding="utf-8")
+
+
+# ----------------------------------------------------------------------
+# Caminho feliz
+# ----------------------------------------------------------------------
+def test_gera_radiografia_em_duas_etapas(monkeypatch, foto):
+    cliente = usar_cliente(
+        monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso(50, 60))]
+    )
+    analise, saida = gerar(foto)
+
+    assert analise == ANALISE_FALSA
+    assert [c.model for c in cliente.chamadas] == [rc.MODELOS_VISAO[0], rc.MODELOS_IMAGEM[0]]
+    for chamada in cliente.chamadas:
+        assert chamada.contents[1].inline_data.data == foto.read_bytes()
+        assert chamada.contents[1].inline_data.mime_type == "image/png"
+    assert ANALISE_FALSA in cliente.chamadas[1].contents[0]
+    with Image.open(saida) as imagem:
+        assert imagem.format == "PNG"
+        assert imagem.size == (50, 60)
+
+
+def test_converte_jpeg_devolvido_pelo_modelo_para_png(monkeypatch, foto, tmp_path):
+    jpeg = tmp_path / "x.jpg"
+    Image.new("RGB", (20, 10)).save(jpeg, "JPEG")
+    usar_cliente(monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(jpeg.read_bytes())])
+    _, saida = gerar(foto)
+    with Image.open(saida) as imagem:
+        assert imagem.format == "PNG"
+
+
+@pytest.mark.parametrize(("com_fratura", "temperatura_etapa_2"), [(False, 0.35), (True, 0.45)])
+def test_configuracao_das_chamadas(monkeypatch, foto, com_fratura, temperatura_etapa_2):
+    cliente = usar_cliente(
+        monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso())]
+    )
+    gerar(foto, com_fratura)
+    etapa_1, etapa_2 = (c.config for c in cliente.chamadas)
+    assert etapa_1.temperature == 0.4
+    assert etapa_1.max_output_tokens == 8192
+    assert etapa_2.temperature == temperatura_etapa_2
+    assert etapa_2.top_p == 0.95
+    assert etapa_2.response_modalities == ["TEXT", "IMAGE"]
+
+
+# ----------------------------------------------------------------------
+# Prompts: devem chegar ao modelo idênticos, caractere por caractere
+# ----------------------------------------------------------------------
+@pytest.mark.parametrize(("com_fratura", "modo"), [(False, "normal"), (True, "fratura")])
+def test_prompts_identicos_a_referencia(monkeypatch, foto, com_fratura, modo):
+    cliente = usar_cliente(
+        monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso())]
+    )
+    gerar(foto, com_fratura)
+    etapa_1, etapa_2 = cliente.chamadas
+    comparar_com_referencia(f"etapa1_{modo}.txt", etapa_1.contents[0])
+    comparar_com_referencia(f"etapa1_sistema_{modo}.txt", etapa_1.config.system_instruction)
+    comparar_com_referencia(f"etapa2_{modo}.txt", etapa_2.contents[0])
+
+
+# ----------------------------------------------------------------------
+# Falhas, troca de modelo e repetição
+# ----------------------------------------------------------------------
+def test_troca_de_modelo_quando_o_primeiro_falha(monkeypatch, foto):
+    cliente = usar_cliente(
+        monkeypatch,
+        [
+            RuntimeError("404 NOT_FOUND"),
+            resposta_texto(ANALISE_FALSA),
+            resposta_imagem(png_falso()),
+        ],
+    )
+    gerar(foto)
+    assert [c.model for c in cliente.chamadas] == [
+        rc.MODELOS_VISAO[0],
+        rc.MODELOS_VISAO[1],
+        rc.MODELOS_IMAGEM[0],
+    ]
+
+
+def test_repete_o_mesmo_modelo_uma_vez_quando_sobrecarregado(monkeypatch, foto):
+    cliente = usar_cliente(
+        monkeypatch,
+        [
+            RuntimeError("503 UNAVAILABLE"),
+            resposta_texto(ANALISE_FALSA),
+            resposta_imagem(png_falso()),
+        ],
+    )
+    gerar(foto)
+    assert [c.model for c in cliente.chamadas][:2] == [rc.MODELOS_VISAO[0]] * 2
+
+
+def test_todos_os_modelos_falhando_gera_erro_traduzido(monkeypatch, foto):
+    usar_cliente(monkeypatch, [RuntimeError("429 RESOURCE_EXHAUSTED")] * 2)
+    with pytest.raises(RuntimeError, match="Limite de uso"):
+        gerar(foto)
+
+
+def test_etapa_1_sem_texto_tenta_o_proximo_modelo(monkeypatch, foto):
+    cliente = usar_cliente(
+        monkeypatch,
+        [resposta_texto(""), resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso())],
+    )
+    analise, _ = gerar(foto)
+    assert analise == ANALISE_FALSA
+    assert cliente.chamadas[1].model == rc.MODELOS_VISAO[1]
+
+
+def test_etapa_2_sem_imagem_gera_erro_com_a_resposta_do_modelo(monkeypatch, foto):
+    usar_cliente(
+        monkeypatch,
+        [resposta_texto(ANALISE_FALSA)] + [resposta_texto("não posso gerar")] * 2,
+    )
+    with pytest.raises(RuntimeError, match="O modelo não devolveu imagem. Resposta: não posso"):
+        gerar(foto)

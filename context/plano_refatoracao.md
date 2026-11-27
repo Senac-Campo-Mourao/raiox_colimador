@@ -50,12 +50,12 @@ raiox_colimador/                  (raiz do repositório)
 
 ## Fase 0: Preparação e rede de segurança
 
-### [ ] T0.1 Inicializar o git
+### [x] T0.1 Inicializar o git
 - `git init`, conferir com `git status` que `gemini_key.txt`, `exames/` e `.venv/` estão ignorados, e fazer o commit inicial com o código atual.
 - **Aceite:** `git ls-files` não lista nenhum segredo nem exame.
 - **Depende de:** autorização do usuário para o commit.
 
-### [ ] T0.2 Configurar as ferramentas
+### [x] T0.2 Configurar as ferramentas
 - Criar `requirements-dev.txt` (`-r requirements.txt`, `pytest`, `ruff`, com versões fixadas).
 - Criar `pyproject.toml` com:
   - ruff: `line-length = 99`, regras `E`, `F`, `W`, `I` (imports), `N` (nomes), `B`, `UP`;
@@ -63,7 +63,7 @@ raiox_colimador/                  (raiz do repositório)
 - Rodar `ruff check` no código atual **só para registrar** a quantidade de avisos. Não corrigir nada ainda.
 - **Aceite:** `ruff check` e `pytest` rodam (o pytest sem testes ainda).
 
-### [ ] T0.3 Capturar imagens de teste (usuário)
+### [x] T0.3 Capturar imagens de teste (usuário)
 - Salvar em `tests/dados/` de 3 a 5 quadros **brutos** da câmera (antes do recorte):
   - campo de luz aceso com uma mão ou pé posicionado;
   - campo de luz apagado;
@@ -72,7 +72,7 @@ raiox_colimador/                  (raiz do repositório)
 - **Depende de:** o usuário, com a câmera e o colimador reais.
 - Enquanto as imagens não chegam, os testes da T0.5 usam imagens sintéticas geradas com numpy.
 
-### [ ] T0.4 Testes das funções puras (código atual)
+### [x] T0.4 Testes das funções puras (código atual)
 Importar `raiox_colimador.py` como está e testar:
 - `remover_acentos`, `limpar_nome` (acentos, símbolos, vazio vira `"paciente"`);
 - `data_nascimento_valida` (vazio, formato válido, inválido, data futura);
@@ -81,14 +81,14 @@ Importar `raiox_colimador.py` como está e testar:
 - `_bytes_da_imagem` e `_texto_da_resposta` com respostas falsas.
 - **Aceite:** todos passam sem câmera e sem rede.
 
-### [ ] T0.5 Testes de processamento de imagem (código atual)
+### [x] T0.5 Testes de processamento de imagem (código atual)
 - `detectar_colimacao`: retângulo claro sobre fundo escuro devolve o retângulo esperado (com margem); imagem escura devolve `None`; área fora do intervalo 2%–85% devolve `None`.
 - `verificar_imagem`: sem retângulo dá erro fatal; imagem escura, clara ou borrada gera os avisos certos.
 - `ajustar_foto`: mantém forma e tipo da imagem e aproxima o brilho médio do meio da escala.
 - `recortar` e `ajustar_ao_painel`: dimensões corretas.
 - Depois da T0.3, acrescentar testes com os quadros reais.
 
-### [ ] T0.6 Testes do pipeline Gemini (código atual)
+### [x] T0.6 Testes do pipeline Gemini (código atual)
 Com um cliente falso (mock de `genai.Client`):
 - caminho feliz: a etapa 1 recebe o prompt e a foto, a etapa 2 recebe a análise, o PNG é salvo e a análise é devolvida;
 - com e sem fratura: as instruções e a temperatura corretas;
