@@ -28,125 +28,29 @@ try:
 except ImportError:
     GENAI_OK = False
 
-# ----------------------------------------------------------------------
-# Configurações
-# ----------------------------------------------------------------------
-PASTA_BASE = Path(__file__).resolve().parent / "exames"
-FORMATO_DATA_HORA = "%d/%m/%Y %H:%M"
-FORMATO_NASCIMENTO = "%d/%m/%Y"
-INTERVALO_VIDEO_MS = 20
-CAMERA_INDICE = 0   # troque para 1 ou 2 se o programa abrir a câmera errada
-
-# A chave do Gemini é lida da variável GEMINI_API_KEY ou, se não existir,
-# do arquivo gemini_key.txt (só a chave, numa linha) na pasta do programa.
-CAMINHO_CHAVE = Path(__file__).resolve().parent / "gemini_key.txt"
-
-# Modelos usados no pipeline. Se o primeiro falhar, tenta o seguinte.
-MODELOS_VISAO = ["gemini-2.5-flash", "gemini-flash-latest"]            # etapa 1: análise (texto)
-MODELOS_IMAGEM = ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"]  # etapa 2: gera a imagem
-TIMEOUT_GEMINI_MS = 180000
-
-# Colimação (campo de luz)
-FATOR_LIMIAR_COLIMACAO = 0.80   # aumente se o recorte pegar coisas além do campo
-AREA_MIN_COLIMACAO = 0.02       # fração mínima da imagem
-AREA_MAX_COLIMACAO = 0.85       # fração máxima da imagem
-MARGEM_COLIMACAO = 0.015        # corta um pouco da borda difusa da luz
-CORTE_SEM_ESPELHO = True        # a tela é espelhada; o recorte enviado sai na orientação real da câmera
-MOSTRAR_RETANGULO_COLIMACAO = True
-
-# Verificação da imagem (ajuste conforme a sua câmera/iluminação)
-BRILHO_MIN = 40       # média de cinza do recorte (0-255)
-BRILHO_MAX = 225
-NITIDEZ_MIN = 25.0    # variância do Laplaciano (menor = mais borrado)
-
-# Área máxima de exibição do resultado
-LARGURA_MAX_PAINEL = 620
-ALTURA_MAX_PAINEL = 720
-
-LISTA_EXAMES = [
-    # Torax e Aparelho Respiratorio
-    "TORAX PA",
-    "TORAX PERFIL",
-    "COSTELAS / HEMITORAX",
-    "ESTERNO",
-    "CORACAO E GRANDES VASOS",
-
-    # Coluna Vertebral
-    "COLUNA CERVICAL",
-    "COLUNA CERVICAL DINAMICA",
-    "COLUNA DORSAL (TORACICA)",
-    "COLUNA LOMBAR",
-    "COLUNA LOMBO-SACRA",
-    "COLUNA LOMBAR DINAMICA",
-    "REGIAO SACRO-COXIGEA",
-    "COLUNA TOTAL (ESCOLIOSE)",
-
-    # Cranio e Face
-    "CRANIO",
-    "SEIOS DA FACE",
-    "CAVUM / ADENOIDES",
-    "OSSOS DA FACE",
-    "MAXILAR",
-    "MANDIBULA",
-    "ARCADA ZIGOMATICA",
-    "ARTICULACAO TEMPOROMANDIBULAR (ATM)",
-    "SELA TURCICA",
-    "ORBITAS",
-    "MASTOIDES",
-
-    # Membros Superiores
-    "MEMBRO SUPERIOR ESQ",
-    "MEMBRO SUPERIOR DIR",
-    "OMBRO ESQ",
-    "OMBRO DIR",
-    "ARTICULACAO ACROMIOCLAVICULAR ESQ",
-    "ARTICULACAO ACROMIOCLAVICULAR DIR",
-    "ESCAPULA ESQ",
-    "ESCAPULA DIR",
-    "CLAVICULA ESQ",
-    "CLAVICULA DIR",
-    "BRACO ESQ",
-    "BRACO DIR",
-    "COTOVELO ESQ",
-    "COTOVELO DIR",
-    "ANTEBRACO ESQ",
-    "ANTEBRACO DIR",
-    "PUNHO ESQ",
-    "PUNHO DIR",
-    "MAO ESQ",
-    "MAO DIR",
-    "DEDOS DA MAO ESQ",
-    "DEDOS DA MAO DIR",
-    "MAOS E PUNHOS (IDADE OSSEA)",
-
-    # Membros Inferiores
-    "MEMBRO INFERIOR ESQ",
-    "MEMBRO INFERIOR DIR",
-    "BACIA",
-    "ARTICULACAO COXOFEMORAL (QUADRIL) ESQ",
-    "ARTICULACAO COXOFEMORAL (QUADRIL) DIR",
-    "ARTICULACOES SACROILIACAS",
-    "COXA (FEMUR) ESQ",
-    "COXA (FEMUR) DIR",
-    "JOELHO ESQ",
-    "JOELHO DIR",
-    "PATELA ESQ",
-    "PATELA DIR",
-    "PERNA (TIBIA E FIBULA) ESQ",
-    "PERNA (TIBIA E FIBULA) DIR",
-    "TORNOZELO ESQ",
-    "TORNOZELO DIR",
-    "PE ESQ",
-    "PE DIR",
-    "CALCANEO ESQ",
-    "CALCANEO DIR",
-    "ESCANOMETRIA MMII",
-
-    # Abdomen e Pelve
-    "ABDOMEN SIMPLES",
-    "ABDOMEN AGUDO",
-    "VIAS URINARIAS / RENAL",
-]
+from raiox.config import (  # noqa: E402
+    ALTURA_MAX_PAINEL,
+    AREA_MAX_COLIMACAO,
+    AREA_MIN_COLIMACAO,
+    BRILHO_MAX,
+    BRILHO_MIN,
+    CAMERA_INDICE,
+    CAMINHO_CHAVE,
+    CORTE_SEM_ESPELHO,
+    FATOR_LIMIAR_COLIMACAO,
+    FORMATO_DATA_HORA,
+    FORMATO_NASCIMENTO,
+    INTERVALO_VIDEO_MS,
+    LARGURA_MAX_PAINEL,
+    MARGEM_COLIMACAO,
+    MODELOS_IMAGEM,
+    MODELOS_VISAO,
+    MOSTRAR_RETANGULO_COLIMACAO,
+    NITIDEZ_MIN,
+    PASTA_BASE,
+    TIMEOUT_GEMINI_MS,
+)
+from raiox.exames import LISTA_EXAMES  # noqa: E402
 
 
 # ----------------------------------------------------------------------
