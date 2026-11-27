@@ -112,3 +112,22 @@ def test_texto_da_resposta_vazio_quando_text_lanca_erro():
             raise ValueError("sem texto")
 
     assert cliente.texto_da_resposta(RespostaQuebrada()) == ""
+
+
+def test_texto_da_resposta_vazio_quando_a_estrutura_e_invalida():
+    class RespostaSemConteudo:
+        @property
+        def text(self):
+            return None.parts  # AttributeError, como numa resposta malformada
+
+    assert cliente.texto_da_resposta(RespostaSemConteudo()) == ""
+
+
+def test_texto_da_resposta_nao_esconde_erros_inesperados():
+    class RespostaComErroDeRede:
+        @property
+        def text(self):
+            raise ConnectionError("rede")
+
+    with pytest.raises(ConnectionError):
+        cliente.texto_da_resposta(RespostaComErroDeRede())

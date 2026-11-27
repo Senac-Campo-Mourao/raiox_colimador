@@ -17,10 +17,10 @@ def testar_conexao():
             try:
                 client.models.get(model=modelo)
                 print(f"[OK]     {rotulo}: {modelo}")
-            except Exception as erro:
+            except Exception as erro:  # diagnóstico: relatar qualquer falha
                 print(f"[FALHOU] {rotulo}: {modelo} -> {cliente.traduzir_erro(erro)}")
     try:
         r = client.models.generate_content(model=config.MODELOS_VISAO[0], contents="Responda apenas com a palavra: ok")
         print("Chamada de teste:", cliente.texto_da_resposta(r)[:40] or "(sem texto)")
-    except Exception as erro:
+    except Exception as erro:  # diagnóstico: relatar qualquer falha
         print("Chamada de teste FALHOU ->", cliente.traduzir_erro(erro))

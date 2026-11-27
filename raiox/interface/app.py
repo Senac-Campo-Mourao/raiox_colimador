@@ -311,7 +311,8 @@ class SistemaRaioX:
                 laudo = armazenamento.montar_laudo(com_fratura, analise, datetime.now())
                 Path(arq_laudo).write_text(laudo, encoding="utf-8")
                 self.fila_resultado.put((True, "OK", arq_rx, arq_laudo))
-            except Exception as erro:
+            except Exception as erro:  # a thread nunca pode morrer sem avisar a interface
+                logger.exception("Falha ao gerar a radiografia")
                 self.fila_resultado.put((False, str(erro), arq_rx, arq_laudo))
 
         threading.Thread(target=tarefa, daemon=True).start()
@@ -436,7 +437,7 @@ class SistemaRaioX:
         try:
             pasta.mkdir(parents=True, exist_ok=True)
             armazenamento.abrir_pasta(pasta)
-        except Exception as erro:
+        except OSError as erro:
             messagebox.showerror("Pasta", f"Não foi possível abrir a pasta:\n{pasta}\n\n{erro}")
 
     # ------------------------------------------------------------------

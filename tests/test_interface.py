@@ -153,3 +153,28 @@ def test_fechar_libera_a_camera(janela):
     janela.sistema.fechar()
     assert janela.camera.liberada
     janela.sistema.fechar = lambda: None  # a fixture não fecha de novo
+
+
+def test_falha_ao_abrir_a_pasta_mostra_erro(janela, monkeypatch):
+    def abrir_com_erro(_pasta):
+        raise FileNotFoundError("xdg-open não encontrado")
+
+    monkeypatch.setattr(app.armazenamento, "abrir_pasta", abrir_com_erro)
+    janela.sistema.abrir_pasta_exame()
+    tipo, titulo, texto = janela.dialogos[-1]
+    assert (tipo, titulo) == ("showerror", "Pasta")
+    assert "xdg-open não encontrado" in texto
+
+
+def test_falha_na_geracao_vai_para_o_log(janela, monkeypatch, caplog):
+    def gerar_com_erro(*_args, **_kwargs):
+        raise RuntimeError("Limite de uso")
+
+    monkeypatch.setattr(cliente, "gemini_configurado", lambda: True)
+    monkeypatch.setattr(pipeline, "gerar_radiografia_simulada", gerar_com_erro)
+    janela.sistema.salvar_exame()
+    esperar_geracao(janela)
+    assert any(
+        r.levelname == "ERROR" and r.getMessage() == "Falha ao gerar a radiografia"
+        for r in caplog.records
+    )

@@ -76,6 +76,8 @@ def com_reserva(modelos, chamada):
         for tentativa in range(2):
             try:
                 return chamada(modelo)
+            # Amplo de propósito: qualquer falha de um modelo (erro da API, rede, timeout,
+            # resposta inválida) deve levar ao próximo modelo da lista.
             except Exception as erro:
                 ultimo = erro
                 texto = str(erro).lower()
@@ -100,7 +102,8 @@ def bytes_da_imagem(resposta):
 
 
 def texto_da_resposta(resposta):
+    """Retorna o texto da resposta, ou texto vazio se ela não tiver texto legível."""
     try:
         return (resposta.text or "").strip()
-    except Exception:
+    except (AttributeError, TypeError, ValueError):
         return ""
