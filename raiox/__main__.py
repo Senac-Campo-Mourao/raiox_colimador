@@ -9,6 +9,7 @@ Uso::
 A chave do Gemini fica no arquivo gemini_key.txt (ou na variável GEMINI_API_KEY).
 """
 
+import logging
 import sys
 import tkinter as tk
 
@@ -18,6 +19,10 @@ from raiox.interface import app
 
 def main():
     """Executa o diagnóstico (``--testar``) ou abre a janela principal."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
     if "--testar" in sys.argv:
         diagnostico.testar_conexao()
         sys.exit(0)

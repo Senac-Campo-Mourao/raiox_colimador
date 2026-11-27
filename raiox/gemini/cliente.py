@@ -1,6 +1,7 @@
 """Cliente Gemini: chave, criação do cliente, repetição com modelos reserva e leitura das respostas."""
 
 import base64
+import logging
 import os
 import time
 
@@ -12,6 +13,8 @@ try:
     GENAI_OK = True
 except ImportError:
     GENAI_OK = False
+
+logger = logging.getLogger(__name__)
 
 
 def obter_chave_gemini():
@@ -76,7 +79,7 @@ def com_reserva(modelos, chamada):
             except Exception as erro:
                 ultimo = erro
                 texto = str(erro).lower()
-                print(f"[Gemini] {modelo} falhou: {erro}")
+                logger.warning("Gemini %s falhou: %s", modelo, erro)
                 if tentativa == 0 and ("503" in texto or "unavailable" in texto or "overloaded" in texto):
                     time.sleep(4)
                     continue

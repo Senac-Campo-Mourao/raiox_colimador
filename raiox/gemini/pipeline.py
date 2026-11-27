@@ -1,6 +1,7 @@
 """Pipeline de geração da radiografia simulada em duas etapas (análise e imagem)."""
 
 import io
+import logging
 
 from PIL import Image
 
@@ -11,6 +12,8 @@ try:
     from google.genai import types as genai_types
 except ImportError:
     genai_types = None
+
+logger = logging.getLogger(__name__)
 
 
 def analisar_posicionamento(client, foto, com_fratura):
@@ -83,12 +86,11 @@ def gerar_radiografia_simulada(caminho_foto, caminho_saida, com_fratura=False, m
         foto = genai_types.Part.from_bytes(data=f.read(), mime_type=mime_type)
 
     analise_anatomica = analisar_posicionamento(client, foto, com_fratura)
-    print(f"=== ANÁLISE (Fratura={com_fratura}) ===")
-    print(analise_anatomica)
+    logger.info("Análise (fratura=%s):\n%s", com_fratura, analise_anatomica)
 
     dados_imagem = gerar_imagem(client, foto, analise_anatomica, com_fratura)
 
     # Converte para PNG (o modelo pode devolver JPEG) e salva
     Image.open(io.BytesIO(dados_imagem)).convert("RGB").save(caminho_saida, "PNG")
-    print(f"Radiografia salva em: {caminho_saida}")
+    logger.info("Radiografia salva em: %s", caminho_saida)
     return analise_anatomica

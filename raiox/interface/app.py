@@ -1,9 +1,9 @@
 """Janela principal: câmera ao vivo, dados do exame, captura e exibição da radiografia."""
 
+import logging
 import queue
 import threading
 import tkinter as tk
-import traceback
 from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox
@@ -13,6 +13,8 @@ from PIL import Image, ImageTk
 
 from raiox import armazenamento, camera, colimacao, config, exames, imagem, paciente
 from raiox.gemini import cliente, pipeline
+
+logger = logging.getLogger(__name__)
 
 
 class SistemaRaioX:
@@ -264,7 +266,7 @@ class SistemaRaioX:
         try:
             self._ler_e_mostrar()
         except Exception as erro:  # nunca deixa o laço de vídeo parar em silêncio
-            traceback.print_exc()
+            logger.exception("Erro no laço de vídeo")
             self.status_colimacao.set(f"Erro no vídeo: {erro}")
         self.after_id = self.root.after(config.INTERVALO_VIDEO_MS, self.atualizar_video)
 

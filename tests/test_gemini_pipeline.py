@@ -183,3 +183,26 @@ def test_montar_prompts_diretamente(com_fratura, modo):
     assert prompts.montar_prompt_etapa_2(ANALISE_FALSA, com_fratura) == (
         PASTA_PROMPTS / f"etapa2_{modo}.txt"
     ).read_text(encoding="utf-8")
+
+
+# ----------------------------------------------------------------------
+# Logging
+# ----------------------------------------------------------------------
+def test_falhas_e_resultado_vao_para_o_log(monkeypatch, foto, caplog):
+    caplog.set_level("INFO")
+    usar_cliente(
+        monkeypatch,
+        [
+            RuntimeError("404 NOT_FOUND"),
+            resposta_texto(ANALISE_FALSA),
+            resposta_imagem(png_falso()),
+        ],
+    )
+    gerar(foto)
+    mensagens = [(r.name, r.levelname, r.getMessage()) for r in caplog.records]
+    assert (
+        "raiox.gemini.cliente",
+        "WARNING",
+        f"Gemini {config.MODELOS_VISAO[0]} falhou: 404 NOT_FOUND",
+    ) in mensagens
+    assert any(n == "raiox.gemini.pipeline" and ANALISE_FALSA in m for n, _, m in mensagens)
