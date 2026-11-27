@@ -5,7 +5,8 @@ import os
 import pytest
 from PIL import Image
 
-import raiox_colimador as rc
+from raiox import config
+from raiox.gemini import cliente, pipeline
 from tests.conftest import (
     PASTA_DADOS,
     ClienteFalso,
@@ -28,15 +29,15 @@ def foto(tmp_path):
 
 def usar_cliente(monkeypatch, respostas):
     """Substitui o cliente Gemini por um falso e o retorna."""
-    cliente = ClienteFalso(respostas)
-    monkeypatch.setattr(rc, "_criar_cliente", lambda: cliente)
-    return cliente
+    falso = ClienteFalso(respostas)
+    monkeypatch.setattr(cliente, "criar_cliente", lambda: falso)
+    return falso
 
 
 def gerar(foto, com_fratura=False):
     """Executa o pipeline e retorna (análise, caminho da radiografia)."""
     saida = foto.with_name("rx.png")
-    analise = rc.gerar_radiografia_simulada(str(foto), str(saida), com_fratura=com_fratura)
+    analise = pipeline.gerar_radiografia_simulada(str(foto), str(saida), com_fratura=com_fratura)
     return analise, saida
 
 
@@ -56,17 +57,17 @@ def comparar_com_referencia(nome, texto):
 # Caminho feliz
 # ----------------------------------------------------------------------
 def test_gera_radiografia_em_duas_etapas(monkeypatch, foto):
-    cliente = usar_cliente(
+    falso = usar_cliente(
         monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso(50, 60))]
     )
     analise, saida = gerar(foto)
 
     assert analise == ANALISE_FALSA
-    assert [c.model for c in cliente.chamadas] == [rc.MODELOS_VISAO[0], rc.MODELOS_IMAGEM[0]]
-    for chamada in cliente.chamadas:
+    assert [c.model for c in falso.chamadas] == [config.MODELOS_VISAO[0], config.MODELOS_IMAGEM[0]]
+    for chamada in falso.chamadas:
         assert chamada.contents[1].inline_data.data == foto.read_bytes()
         assert chamada.contents[1].inline_data.mime_type == "image/png"
-    assert ANALISE_FALSA in cliente.chamadas[1].contents[0]
+    assert ANALISE_FALSA in falso.chamadas[1].contents[0]
     with Image.open(saida) as imagem:
         assert imagem.format == "PNG"
         assert imagem.size == (50, 60)
@@ -83,11 +84,11 @@ def test_converte_jpeg_devolvido_pelo_modelo_para_png(monkeypatch, foto, tmp_pat
 
 @pytest.mark.parametrize(("com_fratura", "temperatura_etapa_2"), [(False, 0.35), (True, 0.45)])
 def test_configuracao_das_chamadas(monkeypatch, foto, com_fratura, temperatura_etapa_2):
-    cliente = usar_cliente(
+    falso = usar_cliente(
         monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso())]
     )
     gerar(foto, com_fratura)
-    etapa_1, etapa_2 = (c.config for c in cliente.chamadas)
+    etapa_1, etapa_2 = (c.config for c in falso.chamadas)
     assert etapa_1.temperature == 0.4
     assert etapa_1.max_output_tokens == 8192
     assert etapa_2.temperature == temperatura_etapa_2
@@ -100,11 +101,11 @@ def test_configuracao_das_chamadas(monkeypatch, foto, com_fratura, temperatura_e
 # ----------------------------------------------------------------------
 @pytest.mark.parametrize(("com_fratura", "modo"), [(False, "normal"), (True, "fratura")])
 def test_prompts_identicos_a_referencia(monkeypatch, foto, com_fratura, modo):
-    cliente = usar_cliente(
+    falso = usar_cliente(
         monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso())]
     )
     gerar(foto, com_fratura)
-    etapa_1, etapa_2 = cliente.chamadas
+    etapa_1, etapa_2 = falso.chamadas
     comparar_com_referencia(f"etapa1_{modo}.txt", etapa_1.contents[0])
     comparar_com_referencia(f"etapa1_sistema_{modo}.txt", etapa_1.config.system_instruction)
     comparar_com_referencia(f"etapa2_{modo}.txt", etapa_2.contents[0])
@@ -114,7 +115,7 @@ def test_prompts_identicos_a_referencia(monkeypatch, foto, com_fratura, modo):
 # Falhas, troca de modelo e repetição
 # ----------------------------------------------------------------------
 def test_troca_de_modelo_quando_o_primeiro_falha(monkeypatch, foto):
-    cliente = usar_cliente(
+    falso = usar_cliente(
         monkeypatch,
         [
             RuntimeError("404 NOT_FOUND"),
@@ -123,15 +124,15 @@ def test_troca_de_modelo_quando_o_primeiro_falha(monkeypatch, foto):
         ],
     )
     gerar(foto)
-    assert [c.model for c in cliente.chamadas] == [
-        rc.MODELOS_VISAO[0],
-        rc.MODELOS_VISAO[1],
-        rc.MODELOS_IMAGEM[0],
+    assert [c.model for c in falso.chamadas] == [
+        config.MODELOS_VISAO[0],
+        config.MODELOS_VISAO[1],
+        config.MODELOS_IMAGEM[0],
     ]
 
 
 def test_repete_o_mesmo_modelo_uma_vez_quando_sobrecarregado(monkeypatch, foto):
-    cliente = usar_cliente(
+    falso = usar_cliente(
         monkeypatch,
         [
             RuntimeError("503 UNAVAILABLE"),
@@ -140,7 +141,7 @@ def test_repete_o_mesmo_modelo_uma_vez_quando_sobrecarregado(monkeypatch, foto):
         ],
     )
     gerar(foto)
-    assert [c.model for c in cliente.chamadas][:2] == [rc.MODELOS_VISAO[0]] * 2
+    assert [c.model for c in falso.chamadas][:2] == [config.MODELOS_VISAO[0]] * 2
 
 
 def test_todos_os_modelos_falhando_gera_erro_traduzido(monkeypatch, foto):
@@ -150,13 +151,13 @@ def test_todos_os_modelos_falhando_gera_erro_traduzido(monkeypatch, foto):
 
 
 def test_etapa_1_sem_texto_tenta_o_proximo_modelo(monkeypatch, foto):
-    cliente = usar_cliente(
+    falso = usar_cliente(
         monkeypatch,
         [resposta_texto(""), resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso())],
     )
     analise, _ = gerar(foto)
     assert analise == ANALISE_FALSA
-    assert cliente.chamadas[1].model == rc.MODELOS_VISAO[1]
+    assert falso.chamadas[1].model == config.MODELOS_VISAO[1]
 
 
 def test_etapa_2_sem_imagem_gera_erro_com_a_resposta_do_modelo(monkeypatch, foto):
