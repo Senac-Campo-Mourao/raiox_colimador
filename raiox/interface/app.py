@@ -337,61 +337,25 @@ class SistemaRaioX:
     # Capturar: verificar -> ajustar -> recortar -> gerar
     # ------------------------------------------------------------------
     def salvar_exame(self):
-        if self.processando:
+        """Captura a foto, salva o recorte e dispara a geração da radiografia."""
+        if self.processando or not self._entrada_valida():
             return
 
-        if self.frame_cru is None:
-            messagebox.showwarning("Aviso", "Nenhuma imagem disponível para salvar.")
-            return
-
-        if not paciente.data_nascimento_valida(self.entry_nasc.get()):
-            messagebox.showwarning(
-                "Data inválida",
-                "Informe a data de nascimento no formato dd/mm/aaaa (e que não seja futura).",
-            )
-            return
-
-        # 1) Captura da fotografia (neste instante)
+        # 1) Captura da fotografia (neste instante) e 2) verificação
         frame = self.frame_cru.copy()
         rect = self.rect_colimacao
-
-        # 2) Verificação da imagem
-        erro, avisos = imagem.verificar_imagem(frame, rect)
-        if erro:
-            messagebox.showwarning(
-                "Imagem inadequada",
-                f"{erro}\nAcenda o campo de luz do colimador e tente novamente.",
-            )
+        if not self._imagem_aceita(frame, rect):
             return
-        if avisos:
-            continuar = messagebox.askyesno(
-                "Imagem com problemas",
-                "\n".join(avisos) + "\n\nDeseja continuar mesmo assim?",
-            )
-            if not continuar:
-                return
 
         # 3) Ajuste da fotografia (iluminação e qualidade) e 4) recorte
-        ajustada = imagem.ajustar_foto(frame)
-        corte = colimacao.recortar(ajustada, rect)
-        if config.CORTE_SEM_ESPELHO:
-            corte = cv2.flip(corte, 1)  # desfaz o espelhamento da tela
+        corte = imagem.preparar_recorte(frame, rect)
 
         self.atualizar_hora()
         com_fratura = self.var_fratura.get()
         arquivos = armazenamento.caminhos_do_exame(
             self.entry_nome.get(), self.incidencia_var.get(), com_fratura, datetime.now()
         )
-        pasta = arquivos.pasta
-        try:
-            pasta.mkdir(parents=True, exist_ok=True)
-        except OSError as erro_pasta:
-            messagebox.showerror("Erro", f"Não foi possível criar a pasta:\n{pasta}\n\n{erro_pasta}")
-            return
-
-        self.ultima_pasta = pasta
-        if not cv2.imwrite(str(arquivos.corte), corte):
-            messagebox.showerror("Erro", f"Não foi possível salvar o recorte:\n{arquivos.corte}")
+        if not self._gravar_recorte(arquivos, corte):
             return
 
         # Mostra o recorte congelado enquanto a radiografia é gerada
@@ -406,14 +370,63 @@ class SistemaRaioX:
             self.status_processo.set("Gerando radiografia... (pode levar alguns segundos)")
             self.gerar_em_segundo_plano(arquivos.corte, arquivos.rx, arquivos.laudo, com_fratura)
         else:
-            self.btn_voltar.configure(state=tk.NORMAL)
-            motivo = ("instale a biblioteca: pip install google-genai" if not cliente.GENAI_OK
-                      else "crie o arquivo gemini_key.txt (com a chave) ao lado do programa")
-            self.status_processo.set("Recorte salvo. Radiografia não gerada.")
-            messagebox.showinfo(
-                "Recorte salvo",
-                f"Recorte salvo em:\n{arquivos.corte}\n\nPara gerar a radiografia, {motivo}.",
+            self._avisar_gemini_nao_configurado(arquivos.corte)
+
+    def _entrada_valida(self):
+        """Confere se há imagem da câmera e se a data de nascimento é válida, avisando se não."""
+        if self.frame_cru is None:
+            messagebox.showwarning("Aviso", "Nenhuma imagem disponível para salvar.")
+            return False
+
+        if not paciente.data_nascimento_valida(self.entry_nasc.get()):
+            messagebox.showwarning(
+                "Data inválida",
+                "Informe a data de nascimento no formato dd/mm/aaaa (e que não seja futura).",
             )
+            return False
+        return True
+
+    def _imagem_aceita(self, frame, rect):
+        """Verifica a foto; recusa erros fatais e pergunta ao usuário se houver avisos."""
+        erro, avisos = imagem.verificar_imagem(frame, rect)
+        if erro:
+            messagebox.showwarning(
+                "Imagem inadequada",
+                f"{erro}\nAcenda o campo de luz do colimador e tente novamente.",
+            )
+            return False
+        if avisos:
+            return messagebox.askyesno(
+                "Imagem com problemas",
+                "\n".join(avisos) + "\n\nDeseja continuar mesmo assim?",
+            )
+        return True
+
+    def _gravar_recorte(self, arquivos, corte):
+        """Cria a pasta do exame e grava o recorte; avisa e retorna False se falhar."""
+        pasta = arquivos.pasta
+        try:
+            pasta.mkdir(parents=True, exist_ok=True)
+        except OSError as erro_pasta:
+            messagebox.showerror("Erro", f"Não foi possível criar a pasta:\n{pasta}\n\n{erro_pasta}")
+            return False
+
+        self.ultima_pasta = pasta
+        if not cv2.imwrite(str(arquivos.corte), corte):
+            messagebox.showerror("Erro", f"Não foi possível salvar o recorte:\n{arquivos.corte}")
+            return False
+        return True
+
+    def _avisar_gemini_nao_configurado(self, arq_corte):
+        """Libera a volta para a câmera e explica por que a radiografia não foi gerada."""
+        self.btn_voltar.configure(state=tk.NORMAL)
+        motivo = ("instale a biblioteca: pip install google-genai" if not cliente.GENAI_OK
+                  else "crie o arquivo gemini_key.txt (com a chave) ao lado do programa")
+        self.status_processo.set("Recorte salvo. Radiografia não gerada.")
+        messagebox.showinfo(
+            "Recorte salvo",
+            f"Recorte salvo em:\n{arq_corte}\n\nPara gerar a radiografia, {motivo}.",
+        )
 
     def abrir_pasta_exame(self):
         """Abre a pasta do último exame; se ainda não houve captura, abre a pasta geral de exames."""

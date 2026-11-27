@@ -54,3 +54,17 @@ def ajustar_foto(frame):
     l = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(l)
     ajustada = cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2BGR)
     return cv2.fastNlMeansDenoisingColored(ajustada, None, 3, 3, 7, 21)
+
+
+def preparar_recorte(frame, rect):
+    """Ajusta a foto, recorta o campo de luz e desfaz o espelhamento da tela.
+
+    :param frame: Quadro da câmera como aparece na tela (espelhado).
+    :param rect: Retângulo ``(x, y, w, h)`` do campo de luz.
+    :return: Recorte na orientação real da câmera (se ``config.CORTE_SEM_ESPELHO``).
+    """
+    ajustada = ajustar_foto(frame)
+    corte = colimacao.recortar(ajustada, rect)
+    if config.CORTE_SEM_ESPELHO:
+        corte = cv2.flip(corte, 1)  # desfaz o espelhamento da tela
+    return corte

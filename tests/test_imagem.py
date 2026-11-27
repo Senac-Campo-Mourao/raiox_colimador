@@ -147,3 +147,22 @@ def test_suavizar_igual_a_formula_original_para_todos_os_pixels():
         for b in valores:
             esperado = int(0.7 * a + 0.3 * b)
             assert colimacao.suavizar_retangulo(anterior, (b, b, b, b)) == (esperado,) * 4
+
+
+# ----------------------------------------------------------------------
+# preparar_recorte
+# ----------------------------------------------------------------------
+def test_preparar_recorte_igual_a_referencia():
+    quadro = ler_foto("mao.jpeg")
+    corte = imagem.preparar_recorte(quadro, colimacao.detectar_colimacao(quadro))
+    referencia = cv2.imread(str(PASTA_DADOS / "esperado" / "recorte_mao.png"))
+    assert corte.shape == referencia.shape
+    assert np.abs(corte.astype(int) - referencia.astype(int)).max() <= 1
+
+
+def test_preparar_recorte_sem_desfazer_espelho(monkeypatch):
+    quadro = ler_foto("mao.jpeg")
+    retangulo = colimacao.detectar_colimacao(quadro)
+    com_espelho_desfeito = imagem.preparar_recorte(quadro, retangulo)
+    monkeypatch.setattr(config, "CORTE_SEM_ESPELHO", False)
+    assert np.array_equal(imagem.preparar_recorte(quadro, retangulo), cv2.flip(com_espelho_desfeito, 1))
