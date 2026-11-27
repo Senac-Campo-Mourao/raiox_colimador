@@ -314,12 +314,8 @@ class SistemaRaioX:
             try:
                 analise = pipeline.gerar_radiografia_simulada(
                     str(arq_corte), str(arq_rx), com_fratura=com_fratura, mime_type="image/png")
-                cabecalho = (
-                    f"FRATURA: {'SIM' if com_fratura else 'NAO'}\n"
-                    f"Gerado em: {datetime.now():%d/%m/%Y %H:%M:%S}\n"
-                    + "-" * 50 + "\n"
-                )
-                Path(arq_laudo).write_text(cabecalho + (analise or ""), encoding="utf-8")
+                laudo = armazenamento.montar_laudo(com_fratura, analise, datetime.now())
+                Path(arq_laudo).write_text(laudo, encoding="utf-8")
                 self.fila_resultado.put((True, "OK", arq_rx, arq_laudo))
             except Exception as erro:
                 self.fila_resultado.put((False, str(erro), arq_rx, arq_laudo))
@@ -390,12 +386,11 @@ class SistemaRaioX:
             corte = cv2.flip(corte, 1)  # desfaz o espelhamento da tela
 
         self.atualizar_hora()
-        agora = datetime.now()
-        nome = paciente.limpar_nome(self.entry_nome.get())
-        incidencia = self.incidencia_var.get()
         com_fratura = self.var_fratura.get()
-
-        pasta = config.PASTA_BASE / nome / agora.strftime("%Y-%m-%d")
+        arquivos = armazenamento.caminhos_do_exame(
+            self.entry_nome.get(), self.incidencia_var.get(), com_fratura, datetime.now()
+        )
+        pasta = arquivos.pasta
         try:
             pasta.mkdir(parents=True, exist_ok=True)
         except OSError as erro_pasta:
@@ -403,14 +398,8 @@ class SistemaRaioX:
             return
 
         self.ultima_pasta = pasta
-        sufixo = "_FRATURA" if com_fratura else ""
-        base_nome = f"RX_{nome}_INC{incidencia}{sufixo}_{agora:%H%M%S}"
-        arq_corte = pasta / f"{base_nome}_CORTE.png"
-        arq_rx = pasta / f"{base_nome}_RX.png"
-        arq_laudo = pasta / f"{base_nome}_LAUDO.txt"
-
-        if not cv2.imwrite(str(arq_corte), corte):
-            messagebox.showerror("Erro", f"Não foi possível salvar o recorte:\n{arq_corte}")
+        if not cv2.imwrite(str(arquivos.corte), corte):
+            messagebox.showerror("Erro", f"Não foi possível salvar o recorte:\n{arquivos.corte}")
             return
 
         # Mostra o recorte congelado enquanto a radiografia é gerada
@@ -423,7 +412,7 @@ class SistemaRaioX:
             self.processando = True
             self.btn_voltar.configure(state=tk.DISABLED)
             self.status_processo.set("Gerando radiografia... (pode levar alguns segundos)")
-            self.gerar_em_segundo_plano(arq_corte, arq_rx, arq_laudo, com_fratura)
+            self.gerar_em_segundo_plano(arquivos.corte, arquivos.rx, arquivos.laudo, com_fratura)
         else:
             self.btn_voltar.configure(state=tk.NORMAL)
             motivo = ("instale a biblioteca: pip install google-genai" if not cliente.GENAI_OK
@@ -431,7 +420,7 @@ class SistemaRaioX:
             self.status_processo.set("Recorte salvo. Radiografia não gerada.")
             messagebox.showinfo(
                 "Recorte salvo",
-                f"Recorte salvo em:\n{arq_corte}\n\nPara gerar a radiografia, {motivo}.",
+                f"Recorte salvo em:\n{arquivos.corte}\n\nPara gerar a radiografia, {motivo}.",
             )
 
     def abrir_pasta_exame(self):
