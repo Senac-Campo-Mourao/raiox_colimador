@@ -1,0 +1,155 @@
+{
+  "cervical_ap.jpeg": {
+    "retangulo": null,
+    "erro": "O campo de luz do colimador não foi detectado.",
+    "avisos": []
+  },
+  "cranio_ap.jpeg": {
+    "retangulo": null,
+    "erro": "O campo de luz do colimador não foi detectado.",
+    "avisos": []
+  },
+  "cranio_pa.jpeg": {
+    "retangulo": null,
+    "erro": "O campo de luz do colimador não foi detectado.",
+    "avisos": []
+  },
+  "joelho_pa.jpeg": {
+    "retangulo": [
+      275,
+      393,
+      358,
+      260
+    ],
+    "erro": null,
+    "avisos": []
+  },
+  "joelho_perfil.jpeg": {
+    "retangulo": [
+      288,
+      299,
+      325,
+      375
+    ],
+    "erro": null,
+    "avisos": []
+  },
+  "lombar.jpeg": {
+    "retangulo": [
+      240,
+      329,
+      449,
+      417
+    ],
+    "erro": null,
+    "avisos": [
+      "Imagem possivelmente desfocada (nitidez 4)."
+    ]
+  },
+  "lombar_1.jpeg": {
+    "retangulo": [
+      229,
+      319,
+      461,
+      428
+    ],
+    "erro": null,
+    "avisos": [
+      "Imagem possivelmente desfocada (nitidez 7)."
+    ]
+  },
+  "lombar_ap.jpeg": {
+    "retangulo": [
+      237,
+      296,
+      467,
+      434
+    ],
+    "erro": null,
+    "avisos": [
+      "Imagem possivelmente desfocada (nitidez 6)."
+    ]
+  },
+  "lombar_perfil.jpeg": {
+    "retangulo": [
+      226,
+      158,
+      464,
+      581
+    ],
+    "erro": null,
+    "avisos": [
+      "Imagem possivelmente desfocada (nitidez 10)."
+    ]
+  },
+  "mao.jpeg": {
+    "retangulo": [
+      331,
+      153,
+      374,
+      541
+    ],
+    "erro": null,
+    "avisos": []
+  },
+  "mao_obliqua.jpeg": {
+    "retangulo": [
+      313,
+      172,
+      357,
+      542
+    ],
+    "erro": null,
+    "avisos": []
+  },
+  "pe_ap.jpeg": {
+    "retangulo": [
+      326,
+      323,
+      205,
+      400
+    ],
+    "erro": null,
+    "avisos": []
+  },
+  "pe_obliquo.jpeg": {
+    "retangulo": [
+      309,
+      302,
+      203,
+      401
+    ],
+    "erro": null,
+    "avisos": []
+  },
+  "torax_ap.jpeg": {
+    "retangulo": [
+      181,
+      282,
+      303,
+      319
+    ],
+    "erro": null,
+    "avisos": []
+  },
+  "torax_pa.jpeg": {
+    "retangulo": [
+      121,
+      260,
+      317,
+      330
+    ],
+    "erro": null,
+    "avisos": []
+  },
+  "torax_perfil.jpeg": {
+    "retangulo": [
+      194,
+      228,
+      305,
+      369
+    ],
+    "erro": null,
+    "avisos": []
+  }
+}
