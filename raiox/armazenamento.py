@@ -50,8 +50,7 @@ def montar_laudo(com_fratura, analise, gerado_em):
     """Retorna o texto do laudo: cabeçalho (fratura e data) seguido da análise da etapa 1."""
     cabecalho = (
         f"FRATURA: {'SIM' if com_fratura else 'NAO'}\n"
-        f"Gerado em: {gerado_em:%d/%m/%Y %H:%M:%S}\n"
-        + "-" * 50 + "\n"
+        f"Gerado em: {gerado_em:%d/%m/%Y %H:%M:%S}\n" + "-" * 50 + "\n"
     )
     return cabecalho + (analise or "")
 

@@ -32,7 +32,9 @@ SISTEMA_ETAPA_1 = (
 
 def montar_prompt_etapa_1(com_fratura):
     """Retorna o prompt da etapa 1, com o modo de patologia pedido."""
-    instrucao_fratura_etapa1 = INSTRUCAO_FRATURA_ETAPA_1 if com_fratura else INSTRUCAO_NORMAL_ETAPA_1
+    instrucao_fratura_etapa1 = (
+        INSTRUCAO_FRATURA_ETAPA_1 if com_fratura else INSTRUCAO_NORMAL_ETAPA_1
+    )
     return f"""Analyze the exact positioning inside this collimated field and output strictly in this format:
 
 BODY_PART_AND_SIDE: [exact anatomy and side, e.g., right foot dorsal view, left wrist]
@@ -78,7 +80,9 @@ STRICT POSE & ERROR PRESERVATION:
 def montar_prompt_etapa_2(analise_anatomica, com_fratura):
     """Retorna o prompt da etapa 2, com a análise da etapa 1 e a instrução de fratura."""
     regras_sistema = REGRAS_SISTEMA_ETAPA_2
-    instrucao_fratura_etapa2 = INSTRUCAO_FRATURA_ETAPA_2 if com_fratura else INSTRUCAO_NORMAL_ETAPA_2
+    instrucao_fratura_etapa2 = (
+        INSTRUCAO_FRATURA_ETAPA_2 if com_fratura else INSTRUCAO_NORMAL_ETAPA_2
+    )
     return f"""{regras_sistema}
 
 TASK: Convert this collimated positioning photo into a high-contrast, clinical digital radiograph (DR), keeping the EXACT oblique angle, silhouette, and left-to-right orientation of the limb without straightening or mirroring it:

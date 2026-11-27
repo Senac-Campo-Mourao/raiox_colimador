@@ -165,4 +165,6 @@ def test_preparar_recorte_sem_desfazer_espelho(monkeypatch):
     retangulo = colimacao.detectar_colimacao(quadro)
     com_espelho_desfeito = imagem.preparar_recorte(quadro, retangulo)
     monkeypatch.setattr(config, "CORTE_SEM_ESPELHO", False)
-    assert np.array_equal(imagem.preparar_recorte(quadro, retangulo), cv2.flip(com_espelho_desfeito, 1))
+    assert np.array_equal(
+        imagem.preparar_recorte(quadro, retangulo), cv2.flip(com_espelho_desfeito, 1)
+    )

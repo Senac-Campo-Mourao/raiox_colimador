@@ -41,7 +41,9 @@ def janela(monkeypatch, tmp_path):
     dialogos = []
     for nome in ("showwarning", "showerror", "showinfo"):
         monkeypatch.setattr(
-            app.messagebox, nome, lambda titulo, texto, _n=nome: dialogos.append((_n, titulo, texto))
+            app.messagebox,
+            nome,
+            lambda titulo, texto, _n=nome: dialogos.append((_n, titulo, texto)),
         )
     monkeypatch.setattr(app.messagebox, "askyesno", lambda *_: True)
     monkeypatch.setattr(config, "PASTA_BASE", tmp_path / "exames")

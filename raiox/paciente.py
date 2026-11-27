@@ -12,6 +12,7 @@ from raiox import config
 
 
 def remover_acentos(texto):
+    """Retorna o texto sem acentos (só caracteres ASCII)."""
     return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
 
 

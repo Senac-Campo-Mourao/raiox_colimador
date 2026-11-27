@@ -9,7 +9,6 @@ LISTA_EXAMES = [
     "COSTELAS / HEMITORAX",
     "ESTERNO",
     "CORACAO E GRANDES VASOS",
-
     # Coluna Vertebral
     "COLUNA CERVICAL",
     "COLUNA CERVICAL DINAMICA",
@@ -19,7 +18,6 @@ LISTA_EXAMES = [
     "COLUNA LOMBAR DINAMICA",
     "REGIAO SACRO-COXIGEA",
     "COLUNA TOTAL (ESCOLIOSE)",
-
     # Cranio e Face
     "CRANIO",
     "SEIOS DA FACE",
@@ -32,7 +30,6 @@ LISTA_EXAMES = [
     "SELA TURCICA",
     "ORBITAS",
     "MASTOIDES",
-
     # Membros Superiores
     "MEMBRO SUPERIOR ESQ",
     "MEMBRO SUPERIOR DIR",
@@ -57,7 +54,6 @@ LISTA_EXAMES = [
     "DEDOS DA MAO ESQ",
     "DEDOS DA MAO DIR",
     "MAOS E PUNHOS (IDADE OSSEA)",
-
     # Membros Inferiores
     "MEMBRO INFERIOR ESQ",
     "MEMBRO INFERIOR DIR",
@@ -80,7 +76,6 @@ LISTA_EXAMES = [
     "CALCANEO ESQ",
     "CALCANEO DIR",
     "ESCANOMETRIA MMII",
-
     # Abdomen e Pelve
     "ABDOMEN SIMPLES",
     "ABDOMEN AGUDO",
@@ -94,7 +89,4 @@ def filtrar_exames(lista, termo):
     A comparação ignora acentos e maiúsculas. Termo vazio devolve a lista inteira.
     """
     termos = paciente.remover_acentos(termo).upper().split()
-    return [
-        e for e in lista
-        if all(t in paciente.remover_acentos(e).upper() for t in termos)
-    ]
+    return [e for e in lista if all(t in paciente.remover_acentos(e).upper() for t in termos)]

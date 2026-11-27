@@ -1,4 +1,4 @@
-"""Cliente Gemini: chave, criação do cliente, repetição com modelos reserva e leitura das respostas."""
+"""Cliente Gemini: chave, criação do cliente, modelos reserva e leitura das respostas."""
 
 import base64
 import logging
@@ -10,6 +10,7 @@ from raiox import config
 try:
     from google import genai
     from google.genai import types as genai_types
+
     GENAI_OK = True
 except ImportError:
     GENAI_OK = False
@@ -40,10 +41,12 @@ def obter_chave_gemini():
 
 
 def gemini_configurado():
+    """Retorna True se a biblioteca está instalada e há uma chave configurada."""
     return GENAI_OK and bool(obter_chave_gemini())
 
 
 def criar_cliente():
+    """Cria o cliente Gemini com a chave configurada e o timeout de ``config``."""
     return genai.Client(
         api_key=obter_chave_gemini(),
         http_options=genai_types.HttpOptions(timeout=config.TIMEOUT_GEMINI_MS),
@@ -55,11 +58,19 @@ def traduzir_erro(erro):
     t = str(erro)
     tl = t.lower()
     if "api key not valid" in tl or "api_key_invalid" in tl or "invalid api key" in tl:
-        dica = "A chave é inválida. Confira o arquivo gemini_key.txt (só a chave, sem texto extra)."
+        dica = (
+            "A chave é inválida. Confira o arquivo gemini_key.txt (só a chave, sem texto extra)."
+        )
     elif "permission_denied" in tl or "403" in t:
-        dica = "Sem permissão. A chave pode estar desativada, restrita ou apagada: crie outra no AI Studio."
+        dica = (
+            "Sem permissão. A chave pode estar desativada, restrita ou apagada: "
+            "crie outra no AI Studio."
+        )
     elif "resource_exhausted" in tl or "429" in t or "quota" in tl:
-        dica = "Limite de uso ou cota atingido. Aguarde um pouco ou verifique o plano/faturamento no AI Studio."
+        dica = (
+            "Limite de uso ou cota atingido. Aguarde um pouco ou verifique o "
+            "plano/faturamento no AI Studio."
+        )
     elif "not_found" in tl or "404" in t:
         dica = "Modelo não encontrado para esta chave."
     elif "unavailable" in tl or "503" in t or "overloaded" in tl:
@@ -70,7 +81,15 @@ def traduzir_erro(erro):
 
 
 def com_reserva(modelos, chamada):
-    """Executa chamada(modelo) para cada modelo da lista até um funcionar (1 repetição em caso de sobrecarga)."""
+    """Executa ``chamada(modelo)`` para cada modelo da lista até um funcionar.
+
+    Em caso de sobrecarga (503), repete o mesmo modelo uma vez após 4 segundos.
+
+    :param modelos: Nomes dos modelos, em ordem de preferência.
+    :param chamada: Função que recebe o nome do modelo e retorna o resultado.
+    :return: O resultado da primeira chamada bem-sucedida.
+    :raises RuntimeError: Se todos falharem, com o último erro traduzido.
+    """
     ultimo = None
     for modelo in modelos:
         for tentativa in range(2):
@@ -82,7 +101,9 @@ def com_reserva(modelos, chamada):
                 ultimo = erro
                 texto = str(erro).lower()
                 logger.warning("Gemini %s falhou: %s", modelo, erro)
-                if tentativa == 0 and ("503" in texto or "unavailable" in texto or "overloaded" in texto):
+                if tentativa == 0 and (
+                    "503" in texto or "unavailable" in texto or "overloaded" in texto
+                ):
                     time.sleep(4)
                     continue
                 break
@@ -91,9 +112,9 @@ def com_reserva(modelos, chamada):
 
 def bytes_da_imagem(resposta):
     """Procura a imagem devolvida pelo modelo; retorna bytes ou None."""
-    for candidato in (resposta.candidates or []):
+    for candidato in resposta.candidates or []:
         conteudo = getattr(candidato, "content", None)
-        for parte in (getattr(conteudo, "parts", None) or []):
+        for parte in getattr(conteudo, "parts", None) or []:
             inline = getattr(parte, "inline_data", None)
             if inline is not None and inline.data:
                 dados = inline.data

@@ -16,15 +16,19 @@ def detectar_colimacao(frame):
     if p99 < 90:  # sem luz de campo acesa
         return None
 
-    _, binaria = cv2.threshold(cinza, int(p99 * config.FATOR_LIMIAR_COLIMACAO), 255, cv2.THRESH_BINARY)
+    _, binaria = cv2.threshold(
+        cinza, int(p99 * config.FATOR_LIMIAR_COLIMACAO), 255, cv2.THRESH_BINARY
+    )
 
     # fecha buracos escuros dentro do campo (cabelo, sombra da janela, etc.)
     k = max(15, int(min(h, w) * 0.06)) | 1
-    binaria = cv2.morphologyEx(binaria, cv2.MORPH_CLOSE,
-                               cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+    binaria = cv2.morphologyEx(
+        binaria, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))
+    )
     # remove manchas pequenas
-    binaria = cv2.morphologyEx(binaria, cv2.MORPH_OPEN,
-                               cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7)))
+    binaria = cv2.morphologyEx(
+        binaria, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+    )
 
     contornos, _ = cv2.findContours(binaria, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not contornos:
@@ -41,8 +45,9 @@ def detectar_colimacao(frame):
 
 
 def recortar(frame, rect):
+    """Retorna uma cópia da região ``(x, y, w, h)`` do quadro."""
     x, y, w, h = rect
-    return frame[y:y + h, x:x + w].copy()
+    return frame[y : y + h, x : x + w].copy()
 
 
 def suavizar_retangulo(anterior, novo):
@@ -55,5 +60,5 @@ def suavizar_retangulo(anterior, novo):
         return novo
     return tuple(
         int(config.SUAVIZACAO_PESO_ANTERIOR * a + config.SUAVIZACAO_PESO_NOVO * b)
-        for a, b in zip(anterior, novo)
+        for a, b in zip(anterior, novo, strict=True)
     )

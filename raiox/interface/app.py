@@ -18,15 +18,23 @@ logger = logging.getLogger(__name__)
 
 
 class SistemaRaioX:
+    """Janela principal do simulador.
+
+    Mostra a câmera ao vivo com o campo de luz detectado, coleta os dados do exame,
+    captura o recorte e exibe a radiografia gerada em segundo plano.
+
+    :param root: Janela raiz do Tkinter (``tk.Tk``).
+    """
+
     def __init__(self, root):
         self.root = root
         self.root.title("Captura de Colimador")
         self.root.geometry("950x820")
         self.root.configure(bg="#1e1e1e")
 
-        self.frame_cru = None          # último quadro da câmera (espelhado, sem filtros)
-        self.rect_colimacao = None     # (x, y, w, h) suavizado do campo de luz
-        self.ultima_pasta = None       # pasta do último exame salvo
+        self.frame_cru = None  # último quadro da câmera (espelhado, sem filtros)
+        self.rect_colimacao = None  # (x, y, w, h) suavizado do campo de luz
+        self.ultima_pasta = None  # pasta do último exame salvo
         self.fila_resultado = queue.Queue()  # thread de geração -> interface
         self.congelado = False
         self.processando = False
@@ -81,24 +89,38 @@ class SistemaRaioX:
     # Interface
     # ------------------------------------------------------------------
     def criar_interface(self):
+        """Monta o painel de dados do exame (esquerda) e a área de vídeo (direita)."""
         painel_esq = tk.Frame(self.root, bg="#2b2b2b", padx=20, pady=20, width=300)
         painel_esq.pack(side=tk.LEFT, fill=tk.Y)
 
         tk.Label(
-            painel_esq, text="DADOS DO EXAME", font=("Arial", 14, "bold"),
-            bg="#2b2b2b", fg="#00d4ff",
+            painel_esq,
+            text="DADOS DO EXAME",
+            font=("Arial", 14, "bold"),
+            bg="#2b2b2b",
+            fg="#00d4ff",
         ).pack(pady=(0, 15))
 
-        tk.Label(painel_esq, text="Nome do Paciente:", bg="#2b2b2b", fg="white", anchor="w").pack(fill=tk.X)
+        tk.Label(painel_esq, text="Nome do Paciente:", bg="#2b2b2b", fg="white", anchor="w").pack(
+            fill=tk.X
+        )
         self.entry_nome = tk.Entry(painel_esq, font=("Arial", 11))
         self.entry_nome.pack(fill=tk.X, pady=(2, 10))
 
-        tk.Label(painel_esq, text="Data de Nascimento (dd/mm/aaaa):", bg="#2b2b2b", fg="white", anchor="w").pack(fill=tk.X)
+        tk.Label(
+            painel_esq,
+            text="Data de Nascimento (dd/mm/aaaa):",
+            bg="#2b2b2b",
+            fg="white",
+            anchor="w",
+        ).pack(fill=tk.X)
         self.entry_nasc = tk.Entry(painel_esq, font=("Arial", 11))
         self.entry_nasc.pack(fill=tk.X, pady=(2, 10))
 
         # --- Local do RX: campo de busca + lista filtrada ---
-        tk.Label(painel_esq, text="Local do RX (buscar):", bg="#2b2b2b", fg="white", anchor="w").pack(fill=tk.X)
+        tk.Label(
+            painel_esq, text="Local do RX (buscar):", bg="#2b2b2b", fg="white", anchor="w"
+        ).pack(fill=tk.X)
         self.entry_busca = tk.Entry(painel_esq, font=("Arial", 11), textvariable=self.var_busca)
         self.entry_busca.pack(fill=tk.X, pady=(2, 4))
 
@@ -106,17 +128,31 @@ class SistemaRaioX:
         frame_lista.pack(fill=tk.X)
         barra = tk.Scrollbar(frame_lista, orient=tk.VERTICAL)
         self.lista_exames = tk.Listbox(
-            frame_lista, height=6, font=("Arial", 10), exportselection=False,
-            bg="#1e1e1e", fg="white", selectbackground="#00a8cc", selectforeground="white",
-            activestyle="none", highlightthickness=0, yscrollcommand=barra.set,
+            frame_lista,
+            height=6,
+            font=("Arial", 10),
+            exportselection=False,
+            bg="#1e1e1e",
+            fg="white",
+            selectbackground="#00a8cc",
+            selectforeground="white",
+            activestyle="none",
+            highlightthickness=0,
+            yscrollcommand=barra.set,
         )
         barra.config(command=self.lista_exames.yview)
         self.lista_exames.pack(side=tk.LEFT, fill=tk.X, expand=True)
         barra.pack(side=tk.RIGHT, fill=tk.Y)
 
         tk.Label(
-            painel_esq, textvariable=self.var_exame_sel, bg="#2b2b2b", fg="#00d4ff",
-            font=("Arial", 9, "bold"), wraplength=260, justify="left", anchor="w",
+            painel_esq,
+            textvariable=self.var_exame_sel,
+            bg="#2b2b2b",
+            fg="#00d4ff",
+            font=("Arial", 9, "bold"),
+            wraplength=260,
+            justify="left",
+            anchor="w",
         ).pack(fill=tk.X, pady=(4, 10))
 
         self.var_busca.trace_add("write", lambda *_: self.filtrar_exames())
@@ -125,7 +161,9 @@ class SistemaRaioX:
         self.entry_busca.bind("<Down>", self.focar_lista)
         self.filtrar_exames()
 
-        tk.Label(painel_esq, text="Incidências:", bg="#2b2b2b", fg="white", anchor="w").pack(fill=tk.X)
+        tk.Label(painel_esq, text="Incidências:", bg="#2b2b2b", fg="white", anchor="w").pack(
+            fill=tk.X
+        )
         frame_inc = tk.Frame(painel_esq, bg="#2b2b2b")
         frame_inc.pack(fill=tk.X, pady=(2, 10))
 
@@ -146,47 +184,87 @@ class SistemaRaioX:
                 pady=6,
             ).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
 
-        tk.Label(painel_esq, text="Data e Horário:", bg="#2b2b2b", fg="white", anchor="w").pack(fill=tk.X)
+        tk.Label(painel_esq, text="Data e Horário:", bg="#2b2b2b", fg="white", anchor="w").pack(
+            fill=tk.X
+        )
         self.entry_horario = tk.Entry(painel_esq, font=("Arial", 11))
         self.entry_horario.insert(0, datetime.now().strftime(config.FORMATO_DATA_HORA))
         self.entry_horario.pack(fill=tk.X, pady=(2, 10))
 
         tk.Button(
-            painel_esq, text="Atualizar Horário", command=self.atualizar_hora,
-            bg="#444", fg="white",
+            painel_esq,
+            text="Atualizar Horário",
+            command=self.atualizar_hora,
+            bg="#444",
+            fg="white",
         ).pack(fill=tk.X, pady=(0, 10))
 
         tk.Checkbutton(
-            painel_esq, text="FRATURA (aleatória)", variable=self.var_fratura, indicatoron=False,
-            font=("Arial", 11, "bold"), bg="#444444", fg="white", selectcolor="#c0392b",
-            activebackground="#a93226", activeforeground="white", bd=0, pady=8,
+            painel_esq,
+            text="FRATURA (aleatória)",
+            variable=self.var_fratura,
+            indicatoron=False,
+            font=("Arial", 11, "bold"),
+            bg="#444444",
+            fg="white",
+            selectcolor="#c0392b",
+            activebackground="#a93226",
+            activeforeground="white",
+            bd=0,
+            pady=8,
         ).pack(fill=tk.X, pady=(0, 10))
 
         tk.Label(
-            painel_esq, textvariable=self.status_colimacao, bg="#2b2b2b", fg="#aaaaaa",
-            font=("Arial", 9), wraplength=260, justify="left", anchor="w",
+            painel_esq,
+            textvariable=self.status_colimacao,
+            bg="#2b2b2b",
+            fg="#aaaaaa",
+            font=("Arial", 9),
+            wraplength=260,
+            justify="left",
+            anchor="w",
         ).pack(fill=tk.X, pady=(0, 4))
 
         tk.Label(
-            painel_esq, textvariable=self.status_processo, bg="#2b2b2b", fg="#ffd166",
-            font=("Arial", 9, "bold"), wraplength=260, justify="left", anchor="w",
+            painel_esq,
+            textvariable=self.status_processo,
+            bg="#2b2b2b",
+            fg="#ffd166",
+            font=("Arial", 9, "bold"),
+            wraplength=260,
+            justify="left",
+            anchor="w",
         ).pack(fill=tk.X, pady=(0, 10))
 
         self.btn_capturar = tk.Button(
-            painel_esq, text="CAPTURAR E GERAR RX", font=("Arial", 12, "bold"),
-            bg="#00a8cc", fg="white", height=2, command=self.salvar_exame,
+            painel_esq,
+            text="CAPTURAR E GERAR RX",
+            font=("Arial", 12, "bold"),
+            bg="#00a8cc",
+            fg="white",
+            height=2,
+            command=self.salvar_exame,
         )
         self.btn_capturar.pack(fill=tk.X, pady=5)
 
         self.btn_voltar = tk.Button(
-            painel_esq, text="VOLTAR PARA A CÂMERA", font=("Arial", 10, "bold"),
-            bg="#444444", fg="white", state=tk.DISABLED, command=self.descongelar,
+            painel_esq,
+            text="VOLTAR PARA A CÂMERA",
+            font=("Arial", 10, "bold"),
+            bg="#444444",
+            fg="white",
+            state=tk.DISABLED,
+            command=self.descongelar,
         )
         self.btn_voltar.pack(fill=tk.X, pady=5)
 
         tk.Button(
-            painel_esq, text="ABRIR PASTA DO EXAME", font=("Arial", 10, "bold"),
-            bg="#6c5ce7", fg="white", command=self.abrir_pasta_exame,
+            painel_esq,
+            text="ABRIR PASTA DO EXAME",
+            font=("Arial", 10, "bold"),
+            bg="#6c5ce7",
+            fg="white",
+            command=self.abrir_pasta_exame,
         ).pack(fill=tk.X, pady=5)
 
         painel_dir = tk.Frame(self.root, bg="#121212")
@@ -196,6 +274,7 @@ class SistemaRaioX:
         self.label_video.pack(expand=True)
 
     def atualizar_hora(self):
+        """Preenche o campo de data e horário com o momento atual."""
         self.entry_horario.delete(0, tk.END)
         self.entry_horario.insert(0, datetime.now().strftime(config.FORMATO_DATA_HORA))
 
@@ -203,7 +282,7 @@ class SistemaRaioX:
     # Busca de exames
     # ------------------------------------------------------------------
     def filtrar_exames(self):
-        """Filtra a lista ignorando acentos/maiúsculas; todas as palavras digitadas devem aparecer."""
+        """Atualiza a lista com os exames que contêm todas as palavras digitadas."""
         self.exames_filtrados = exames.filtrar_exames(exames.LISTA_EXAMES, self.var_busca.get())
         self.lista_exames.delete(0, tk.END)
         for exame in self.exames_filtrados:
@@ -214,10 +293,12 @@ class SistemaRaioX:
             self.lista_exames.see(i)
 
     def definir_exame(self, exame):
+        """Marca o exame como selecionado e mostra o nome abaixo da lista."""
         self.exame_selecionado = exame
         self.var_exame_sel.set(f"Selecionado: {exame}")
 
     def ao_selecionar_exame(self, _evento=None):
+        """Seleciona o exame clicado na lista."""
         sel = self.lista_exames.curselection()
         if sel:
             self.definir_exame(self.exames_filtrados[sel[0]])
@@ -257,12 +338,14 @@ class SistemaRaioX:
     # Vídeo
     # ------------------------------------------------------------------
     def mostrar_imagem(self, imagem_bgr):
+        """Exibe uma imagem BGR na área de vídeo."""
         img_rgb = cv2.cvtColor(imagem_bgr, cv2.COLOR_BGR2RGB)
         img_tk = ImageTk.PhotoImage(image=Image.fromarray(img_rgb))
         self.label_video.imgtk = img_tk  # mantém a referência para não ser coletada
         self.label_video.configure(image=img_tk)
 
     def atualizar_video(self):
+        """Lê e mostra um quadro e agenda a próxima leitura (laço de vídeo)."""
         try:
             self._ler_e_mostrar()
         except Exception as erro:  # nunca deixa o laço de vídeo parar em silêncio
@@ -271,11 +354,15 @@ class SistemaRaioX:
         self.after_id = self.root.after(config.INTERVALO_VIDEO_MS, self.atualizar_video)
 
     def _ler_e_mostrar(self):
+        """Lê um quadro da câmera, detecta o campo de luz e mostra o preview."""
         if not self.congelado:
             ret, frame = self.cap.read()
             if ret:
                 if float(frame.mean()) < 3:
-                    self.status_processo.set("Câmera enviando imagem preta: verifique tampa/privacidade ou outro app usando a câmera.")
+                    self.status_processo.set(
+                        "Câmera enviando imagem preta: verifique tampa/privacidade "
+                        "ou outro app usando a câmera."
+                    )
                 elif self.status_processo.get().startswith("Câmera enviando"):
                     self.status_processo.set("")
                 frame = cv2.flip(frame, 1)
@@ -293,6 +380,7 @@ class SistemaRaioX:
                 self.mostrar_imagem(preview)
 
     def descongelar(self):
+        """Volta ao vídeo ao vivo e libera uma nova captura."""
         if self.processando:
             return
         self.congelado = False
@@ -304,10 +392,14 @@ class SistemaRaioX:
     # Geração da radiografia (thread -> fila -> interface)
     # ------------------------------------------------------------------
     def gerar_em_segundo_plano(self, arq_corte, arq_rx, arq_laudo, com_fratura):
+        """Gera a radiografia e o laudo numa thread; o resultado vai para a fila."""
+
         def tarefa():
+            """Executa o pipeline e grava o laudo, sem tocar na interface."""
             try:
                 analise = pipeline.gerar_radiografia_simulada(
-                    str(arq_corte), str(arq_rx), com_fratura=com_fratura, mime_type="image/png")
+                    str(arq_corte), str(arq_rx), com_fratura=com_fratura, mime_type="image/png"
+                )
                 laudo = armazenamento.montar_laudo(com_fratura, analise, datetime.now())
                 Path(arq_laudo).write_text(laudo, encoding="utf-8")
                 self.fila_resultado.put((True, "OK", arq_rx, arq_laudo))
@@ -318,6 +410,7 @@ class SistemaRaioX:
         threading.Thread(target=tarefa, daemon=True).start()
 
     def verificar_fila_resultado(self):
+        """Mostra o resultado da geração quando ele chega (verifica a cada 300 ms)."""
         try:
             while True:
                 ok, msg, arq_rx, arq_laudo = self.fila_resultado.get_nowait()
@@ -331,7 +424,9 @@ class SistemaRaioX:
                 else:
                     self.status_processo.set("")
                     self.descongelar()
-                    messagebox.showerror("Geração da radiografia", f"Falha ao gerar a radiografia:\n{msg}")
+                    messagebox.showerror(
+                        "Geração da radiografia", f"Falha ao gerar a radiografia:\n{msg}"
+                    )
         except queue.Empty:
             pass
         self.root.after(300, self.verificar_fila_resultado)
@@ -362,7 +457,9 @@ class SistemaRaioX:
             return
 
         # Mostra o recorte congelado enquanto a radiografia é gerada
-        self.mostrar_imagem(imagem.ajustar_ao_painel(cv2.flip(corte, 1) if config.CORTE_SEM_ESPELHO else corte))
+        self.mostrar_imagem(
+            imagem.ajustar_ao_painel(cv2.flip(corte, 1) if config.CORTE_SEM_ESPELHO else corte)
+        )
         self.congelado = True
         self.btn_capturar.configure(state=tk.DISABLED)
 
@@ -411,7 +508,9 @@ class SistemaRaioX:
         try:
             pasta.mkdir(parents=True, exist_ok=True)
         except OSError as erro_pasta:
-            messagebox.showerror("Erro", f"Não foi possível criar a pasta:\n{pasta}\n\n{erro_pasta}")
+            messagebox.showerror(
+                "Erro", f"Não foi possível criar a pasta:\n{pasta}\n\n{erro_pasta}"
+            )
             return False
 
         self.ultima_pasta = pasta
@@ -423,8 +522,11 @@ class SistemaRaioX:
     def _avisar_gemini_nao_configurado(self, arq_corte):
         """Libera a volta para a câmera e explica por que a radiografia não foi gerada."""
         self.btn_voltar.configure(state=tk.NORMAL)
-        motivo = ("instale a biblioteca: pip install google-genai" if not cliente.GENAI_OK
-                  else "crie o arquivo gemini_key.txt (com a chave) ao lado do programa")
+        motivo = (
+            "instale a biblioteca: pip install google-genai"
+            if not cliente.GENAI_OK
+            else "crie o arquivo gemini_key.txt (com a chave) ao lado do programa"
+        )
         self.status_processo.set("Recorte salvo. Radiografia não gerada.")
         messagebox.showinfo(
             "Recorte salvo",
@@ -432,8 +534,12 @@ class SistemaRaioX:
         )
 
     def abrir_pasta_exame(self):
-        """Abre a pasta do último exame; se ainda não houve captura, abre a pasta geral de exames."""
-        pasta = self.ultima_pasta if self.ultima_pasta and Path(self.ultima_pasta).exists() else config.PASTA_BASE
+        """Abre a pasta do último exame ou, se ainda não houve captura, a pasta de exames."""
+        pasta = (
+            self.ultima_pasta
+            if self.ultima_pasta and Path(self.ultima_pasta).exists()
+            else config.PASTA_BASE
+        )
         try:
             pasta.mkdir(parents=True, exist_ok=True)
             armazenamento.abrir_pasta(pasta)
@@ -444,6 +550,7 @@ class SistemaRaioX:
     # Encerramento
     # ------------------------------------------------------------------
     def fechar(self):
+        """Para o laço de vídeo, libera a câmera e fecha a janela."""
         if self.after_id is not None:
             self.root.after_cancel(self.after_id)
         if self.cap is not None:

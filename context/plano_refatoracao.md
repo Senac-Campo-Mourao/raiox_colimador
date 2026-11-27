@@ -161,18 +161,18 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
 
 ## Fase 3: Qualidade
 
-### [ ] T3.1 Logging
+### [x] T3.1 Logging
 - Trocar todos os `print()` por `logging` (`logger = logging.getLogger(__name__)` em cada módulo).
 - Configurar o logging em `main()`. `testar_conexao` pode continuar usando `print`, porque a saída dele é para o terminal.
 - Garantir que a chave nunca aparece no log.
 
-### [ ] T3.2 Exceções específicas
+### [x] T3.2 Exceções específicas
 - Revisar cada `except Exception`:
   - `_com_reserva`: capturar os erros da biblioteca (`google.genai.errors.APIError` e erros de rede). Confirmar os nomes na versão instalada antes de usar.
   - `_texto_da_resposta`: capturar só o que `resposta.text` pode lançar.
   - Manter amplo, com `logger.exception`, apenas no laço de vídeo e na thread de geração.
 
-### [ ] T3.3 Estilo e documentação
+### [x] T3.3 Estilo e documentação
 - Rodar `ruff format` e corrigir o `ruff check`.
 - Docstrings no padrão PEP 257 em todas as funções públicas.
 - Imports no padrão do guia (padrão / terceiros / locais).

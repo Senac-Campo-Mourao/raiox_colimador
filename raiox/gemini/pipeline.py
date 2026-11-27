@@ -27,6 +27,7 @@ def analisar_posicionamento(client, foto, com_fratura):
     prompt_etapa_1 = prompts.montar_prompt_etapa_1(com_fratura)
 
     def etapa_1(modelo):
+        """Chama um modelo de texto e devolve a análise; falha se vier vazia."""
         resposta = client.models.generate_content(
             model=modelo,
             contents=[prompt_etapa_1, foto],
@@ -52,6 +53,7 @@ def gerar_imagem(client, foto, analise_anatomica, com_fratura):
     prompt_etapa_2 = prompts.montar_prompt_etapa_2(analise_anatomica, com_fratura)
 
     def etapa_2(modelo):
+        """Chama um modelo de imagem e devolve os bytes; falha se não vier imagem."""
         resposta = client.models.generate_content(
             model=modelo,
             contents=[prompt_etapa_2, foto],
@@ -64,13 +66,17 @@ def gerar_imagem(client, foto, analise_anatomica, com_fratura):
         dados = cliente.bytes_da_imagem(resposta)
         if not dados:
             motivo = cliente.texto_da_resposta(resposta)
-            raise RuntimeError("O modelo não devolveu imagem." + (f" Resposta: {motivo[:300]}" if motivo else ""))
+            raise RuntimeError(
+                "O modelo não devolveu imagem." + (f" Resposta: {motivo[:300]}" if motivo else "")
+            )
         return dados
 
     return cliente.com_reserva(config.MODELOS_IMAGEM, etapa_2)
 
 
-def gerar_radiografia_simulada(caminho_foto, caminho_saida, com_fratura=False, mime_type="image/png"):
+def gerar_radiografia_simulada(
+    caminho_foto, caminho_saida, com_fratura=False, mime_type="image/png"
+):
     """
     Gera uma radiografia digital a partir da foto recortada do colimador.
 
