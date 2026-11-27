@@ -2,6 +2,10 @@
 
 from types import SimpleNamespace
 
+import pytest
+
+import raiox_colimador
+from raiox import __main__ as entrada
 from raiox import config
 from raiox.gemini import cliente, diagnostico
 from tests.conftest import ClienteFalso, resposta_texto
@@ -27,3 +31,17 @@ def test_com_chave_testa_todos_os_modelos_sem_exibir_a_chave(monkeypatch, capsys
     for modelo in config.MODELOS_VISAO + config.MODELOS_IMAGEM:
         assert modelo in saida
     assert "Chamada de teste: ok" in saida
+
+
+def test_opcao_testar_roda_o_diagnostico_e_encerra(monkeypatch):
+    chamado = []
+    monkeypatch.setattr("sys.argv", ["raiox_colimador.py", "--testar"])
+    monkeypatch.setattr(diagnostico, "testar_conexao", lambda: chamado.append(True))
+    with pytest.raises(SystemExit) as saida:
+        entrada.main()
+    assert saida.value.code == 0
+    assert chamado == [True]
+
+
+def test_script_raiz_usa_o_mesmo_ponto_de_entrada():
+    assert raiox_colimador.main is entrada.main

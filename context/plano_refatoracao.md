@@ -102,24 +102,24 @@ Com um cliente falso (mock de `genai.Client`):
 
 Em cada tarefa, o código é **recortado e colado**, só com os imports ajustados. Os testes da Fase 0 passam a importar do novo módulo.
 
-### [ ] T1.1 `config.py` e `exames.py`
+### [x] T1.1 `config.py` e `exames.py`
 - Mover as constantes de "Configurações" para `raiox/config.py`, corrigindo `PASTA_BASE` e `CAMINHO_CHAVE` para a raiz (ver "Atenção a caminhos").
 - Mover `LISTA_EXAMES` para `raiox/exames.py`.
 - **Aceite:** um teste confirma que `PASTA_BASE` é `<raiz>/exames`.
 
-### [ ] T1.2 `paciente.py`
+### [x] T1.2 `paciente.py`
 - `remover_acentos`, `limpar_nome`, `data_nascimento_valida`.
 
-### [ ] T1.3 `colimacao.py` e `imagem.py`
+### [x] T1.3 `colimacao.py` e `imagem.py`
 - `detectar_colimacao`, `recortar` em `colimacao.py`.
 - `verificar_imagem`, `ajustar_foto`, `ajustar_ao_painel` em `imagem.py`.
 
-### [ ] T1.4 Pacote `gemini/`
+### [x] T1.4 Pacote `gemini/`
 - `cliente.py`: `obter_chave_gemini`, `gemini_configurado`, `_criar_cliente`, `traduzir_erro`, `_com_reserva`, `_bytes_da_imagem`, `_texto_da_resposta`.
 - `pipeline.py`: `gerar_radiografia_simulada`.
 - `diagnostico.py`: `testar_conexao`.
 
-### [ ] T1.5 `interface/app.py` e ponto de entrada
+### [x] T1.5 `interface/app.py` e ponto de entrada
 - Mover a classe `SistemaRaioX` para `raiox/interface/app.py`.
 - Criar `raiox/__main__.py` com `main()`, contendo o bloco `if __name__ == "__main__":` atual.
 - `raiox_colimador.py` passa a ter só o import e a chamada de `main()`.
