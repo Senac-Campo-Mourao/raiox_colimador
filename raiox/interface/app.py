@@ -202,11 +202,7 @@ class SistemaRaioX:
     # ------------------------------------------------------------------
     def filtrar_exames(self):
         """Filtra a lista ignorando acentos/maiúsculas; todas as palavras digitadas devem aparecer."""
-        termos = paciente.remover_acentos(self.var_busca.get()).upper().split()
-        self.exames_filtrados = [
-            e for e in exames.LISTA_EXAMES
-            if all(t in paciente.remover_acentos(e).upper() for t in termos)
-        ]
+        self.exames_filtrados = exames.filtrar_exames(exames.LISTA_EXAMES, self.var_busca.get())
         self.lista_exames.delete(0, tk.END)
         for exame in self.exames_filtrados:
             self.lista_exames.insert(tk.END, exame)

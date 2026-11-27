@@ -1,5 +1,7 @@
 """Lista de exames radiológicos oferecidos na busca da interface."""
 
+from raiox import paciente
+
 LISTA_EXAMES = [
     # Torax e Aparelho Respiratorio
     "TORAX PA",
@@ -84,3 +86,15 @@ LISTA_EXAMES = [
     "ABDOMEN AGUDO",
     "VIAS URINARIAS / RENAL",
 ]
+
+
+def filtrar_exames(lista, termo):
+    """Retorna os exames da lista que contêm todas as palavras do termo.
+
+    A comparação ignora acentos e maiúsculas. Termo vazio devolve a lista inteira.
+    """
+    termos = paciente.remover_acentos(termo).upper().split()
+    return [
+        e for e in lista
+        if all(t in paciente.remover_acentos(e).upper() for t in termos)
+    ]
