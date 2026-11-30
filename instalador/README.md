@@ -26,7 +26,7 @@ Normalmente o professor responsável faz este passo e repassa a chave para quem 
 
 ## 3. Instalar
 
-1. Baixe o arquivo **`Instalar_RaioX_<versão>.exe`** mais recente na página [Releases](https://github.com/pedro0509/raiox_colimador/releases) do projeto.
+1. Baixe o arquivo **`Instalar_RaioX_<versão>.exe`** mais recente na página [Releases](https://github.com/Senac-Campo-Mourao/raiox_colimador/releases) do projeto.
 2. Clique duas vezes no arquivo baixado.
 3. Se aparecer a tela azul **"O Windows protegeu o computador"**, clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital paga; isso não indica problema.
 4. Na primeira tela, o instalador pergunta para quem instalar:

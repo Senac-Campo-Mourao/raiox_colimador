@@ -22,7 +22,7 @@ O fluxo detalhado está em [`context/fluxograma.md`](context/fluxograma.md).
 
 ## Instalar no Windows
 
-1. Baixe o `Instalar_RaioX_<versão>.exe` mais recente na página [Releases](https://github.com/pedro0509/raiox_colimador/releases) do repositório.
+1. Baixe o `Instalar_RaioX_<versão>.exe` mais recente na página [Releases](https://github.com/Senac-Campo-Mourao/raiox_colimador/releases) do repositório.
 2. Execute o instalador. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo** (o instalador não tem assinatura digital paga).
 3. Abra o **Simulador de Raio-X** pelo atalho da área de trabalho ou do menu Iniciar.
 4. Na primeira vez, cole a chave da API do Gemini quando o programa pedir. Ela fica guardada no computador e pode ser trocada no botão **CONFIGURAR CHAVE GEMINI**.
