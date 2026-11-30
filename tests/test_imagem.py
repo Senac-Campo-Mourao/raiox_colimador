@@ -168,3 +168,53 @@ def test_preparar_recorte_sem_desfazer_espelho(monkeypatch):
     assert np.array_equal(
         imagem.preparar_recorte(quadro, retangulo), cv2.flip(com_espelho_desfeito, 1)
     )
+
+
+# ----------------------------------------------------------------------
+# Logotipo e miniatura da câmera
+# ----------------------------------------------------------------------
+def test_logo_existe_e_corta_a_margem_branca():
+    from PIL import Image
+
+    original = Image.open(config.CAMINHO_LOGO)
+    logo = imagem.preparar_logo(config.CAMINHO_LOGO, 44)
+    assert logo.height == 44
+    # o logotipo é quadrado com margem branca; sem a margem, fica mais largo que alto
+    assert original.width == original.height
+    assert logo.height < logo.width
+
+
+def test_logo_corta_exatamente_o_desenho(tmp_path):
+    from PIL import Image
+
+    caminho = tmp_path / "logo.png"
+    desenho = Image.new("RGB", (100, 100), "white")
+    desenho.paste((0, 0, 255), (20, 40, 80, 60))  # retângulo azul 60x20
+    desenho.save(caminho)
+    logo = imagem.preparar_logo(caminho, 40)
+    assert logo.size == (120, 40)
+
+
+def test_logo_inexistente_lanca_oserror(tmp_path):
+    with pytest.raises(OSError):
+        imagem.preparar_logo(tmp_path / "nao_existe.png", 100)
+
+
+def test_miniatura_camera_cabe_no_tamanho_e_espelha():
+    quadro = np.zeros((480, 640, 3), dtype=np.uint8)
+    quadro[:, :320] = (255, 0, 0)  # metade esquerda azul (BGR)
+    miniatura = imagem.miniatura_camera(quadro, (200, 150))
+    assert miniatura.size == (200, 150)
+    assert miniatura.getpixel((190, 75)) == (0, 0, 255)  # azul foi para a direita (RGB)
+
+
+def test_ajustar_ao_painel_com_limites_dados():
+    radiografia = np.zeros((1248, 864, 3), dtype=np.uint8)
+    ajustada = imagem.ajustar_ao_painel(radiografia, 1000, 500)
+    assert ajustada.shape[0] == 500
+    assert ajustada.shape[1] == int(864 * 500 / 1248)
+
+
+def test_ajustar_ao_painel_nao_amplia():
+    pequena = np.zeros((100, 80, 3), dtype=np.uint8)
+    assert imagem.ajustar_ao_painel(pequena, 1000, 1000).shape == (100, 80, 3)

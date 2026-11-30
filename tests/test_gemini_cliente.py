@@ -52,6 +52,21 @@ def test_sem_chave_retorna_texto_vazio(pasta_chave):
     assert not cliente.gemini_configurado()
 
 
+def test_salvar_chave_cria_a_pasta_e_grava_so_a_chave(tmp_path, monkeypatch):
+    destino = tmp_path / "AppData" / "RaioX" / "gemini_key.txt"
+    monkeypatch.setattr(config, "CAMINHO_CHAVE", destino)
+    assert cliente.salvar_chave("  chave-nova \n") == "chave-nova"
+    assert destino.read_text(encoding="utf-8") == "chave-nova\n"
+    assert cliente.obter_chave_gemini() == "chave-nova"
+
+
+@pytest.mark.parametrize("texto", ["", "   ", None, "duas palavras"])
+def test_salvar_chave_recusa_texto_vazio_ou_com_espacos(pasta_chave, texto):
+    with pytest.raises(ValueError):
+        cliente.salvar_chave(texto)
+    assert not config.CAMINHO_CHAVE.exists()
+
+
 # ----------------------------------------------------------------------
 # traduzir_erro
 # ----------------------------------------------------------------------

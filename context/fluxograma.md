@@ -9,9 +9,11 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
 | `raiox_colimador.py` | Ponto de entrada; só chama `raiox.__main__.main()` |
 | `raiox/__main__.py` | `main()`: configura o logging, trata `--testar` e abre a janela |
 | `raiox/config.py` | Constantes ajustáveis (caminhos, modelos, limiares) |
+| `raiox/pastas.py` | Pastas do usuário para o programa instalado (Documentos, `%APPDATA%`) |
+| `raiox/preferencias.py` | Preferências guardadas entre aberturas (câmera escolhida), em `preferencias.json` |
 | `raiox/exames.py` | `LISTA_EXAMES` e `filtrar_exames()` |
 | `raiox/paciente.py` | Limpeza do nome e validação da data de nascimento |
-| `raiox/camera.py` | Abertura da câmera, sem Tkinter |
+| `raiox/camera.py` | Abertura da câmera, busca das câmeras disponíveis e câmera preferida, sem Tkinter |
 | `raiox/colimacao.py` | Detecção, suavização e recorte do campo de luz |
 | `raiox/imagem.py` | Verificação, ajuste e preparação do recorte da foto |
 | `raiox/armazenamento.py` | Caminhos dos arquivos do exame, texto do laudo, abrir pasta |
@@ -19,7 +21,10 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
 | `raiox/gemini/prompts.py` | Textos dos prompts das etapas 1 e 2 |
 | `raiox/gemini/pipeline.py` | Geração da radiografia em duas etapas |
 | `raiox/gemini/diagnostico.py` | `--testar` |
-| `raiox/interface/app.py` | `SistemaRaioX`: janela Tkinter; só interface e orquestração |
+| `raiox/interface/app.py` | `SistemaRaioX`: janela Tkinter (cabeçalho com logotipo, painel de dados, vídeo com barra de botões, rodapé com créditos); só interface e orquestração |
+| `raiox/interface/selecao_camera.py` | Janela de escolha da câmera, com miniaturas (botão ⚙ Câmera) |
+| `raiox/interface/icones.py` | Ícones desenhados com o Pillow (coração e café do rodapé, engrenagem do botão Câmera), porque emojis e ⚙ não aparecem em todas as fontes |
+| `raiox/recursos/` | Imagens do programa (`logo_senac_pr.png`) |
 
 ## Visão geral
 
@@ -93,14 +98,14 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
              │ pipeline.gerar_radiografia_simulada()               │
              │                                                     │
              │ ETAPA 1: pipeline.analisar_posicionamento()         │
-             │  MODELOS_VISAO (gemini-2.5-flash, texto)            │
+             │  MODELOS_VISAO (gemini-3.8-flash, texto)            │
              │  prompts.montar_prompt_etapa_1 + SISTEMA_ETAPA_1    │
              │  foto → BODY_PART_AND_SIDE, ACTUAL_PROJECTION_AND_  │
              │  ROTATION, BONE_OVERLAP_AND_GEOMETRY, COLLIMATION_  │
              │  CUTOFFS, MARKER, PATHOLOGY_MODE (+ fratura)        │
              │                                                     │
              │ ETAPA 2: pipeline.gerar_imagem()                    │
-             │  MODELOS_IMAGEM (gemini-2.5-flash-image)            │
+             │  MODELOS_IMAGEM (gemini-3.1-flash-image)            │
              │  prompts.montar_prompt_etapa_2(análise, fratura)    │
              │  foto + análise → radiografia DR: fundo preto,      │
              │  ossos brancos, mesma pose e erros, marcador R/L    │
@@ -127,7 +132,7 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
 
 ## Arquivos de saída
 
-Cada captura grava em `exames/<nome_paciente>/<AAAA-MM-DD>/` (`armazenamento.caminhos_do_exame`):
+Cada captura grava em `<PASTA_BASE>/<nome_paciente>/<AAAA-MM-DD>/` (`armazenamento.caminhos_do_exame`). `PASTA_BASE` é `exames/` no repositório e `Documentos\RaioX\exames` no programa instalado ([instalador.md](instalador.md)):
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -143,7 +148,7 @@ Cada captura grava em `exames/<nome_paciente>/<AAAA-MM-DD>/` (`armazenamento.cam
 
 ## Logging
 
-`main()` configura o `logging` (nível INFO, saída no terminal). Ficam registrados: falhas de cada modelo Gemini (WARNING), a análise da etapa 1 e o caminho do RX salvo (INFO), erros no laço de vídeo e na geração (ERROR, com traceback). A chave nunca é registrada. O `--testar` continua usando `print`, porque a saída dele é o próprio relatório.
+`main()` configura o `logging` (nível INFO, saída no terminal; no programa instalado, também em `%APPDATA%\RaioX\raiox.log`, com rotação). Erros não tratados em callbacks do Tkinter vão para o log e aparecem num aviso (`erro_na_interface`). Ficam registrados: falhas de cada modelo Gemini (WARNING), a análise da etapa 1 e o caminho do RX salvo (INFO), erros no laço de vídeo e na geração (ERROR, com traceback). A chave nunca é registrada. O `--testar` continua usando `print`, porque a saída dele é o próprio relatório.
 
 ## Dados do paciente
 

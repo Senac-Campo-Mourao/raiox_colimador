@@ -13,6 +13,7 @@ Antes de alterar o código, leia os arquivos da pasta [`context/`](context/):
 - [`context/fluxograma.md`](context/fluxograma.md): módulos, fluxo completo do programa (da câmera ao RX gerado) com as funções envolvidas, arquivos de saída, threads, logging e limitações conhecidas.
 - [`context/boas_praticas_python.md`](context/boas_praticas_python.md): regras de estilo, nomenclatura, imports, documentação, erros/logs e testes que todo código novo ou alterado deve seguir.
 - [`context/plano_refatoracao.md`](context/plano_refatoracao.md): histórico da refatoração para o pacote `raiox/` e a lista de mudanças de funcionalidade pendentes (seção "Fora do escopo").
+- [`context/instalador.md`](context/instalador.md): instalador do Windows (PyInstaller + Inno Setup + GitHub Actions), pastas do programa instalado, chave digitada na primeira abertura e como gerar uma versão.
 
 Ao adicionar documentação de contexto (decisões, requisitos, protocolos radiológicos, prompts), crie o arquivo em `context/` e liste-o acima.
 
@@ -25,10 +26,15 @@ Ao adicionar documentação de contexto (decisões, requisitos, protocolos radio
 | `raiox/config.py` | Constantes ajustáveis (caminhos, modelos, limiares de detecção e verificação) |
 | `raiox/gemini/prompts.py` | Textos dos prompts do Gemini |
 | `raiox/interface/app.py` | Janela Tkinter; só interface e orquestração, sem regra de negócio |
+| `raiox/pastas.py` | Pastas do usuário (Documentos, `%APPDATA%`) usadas pelo programa instalado |
+| `raiox/preferencias.py` | Preferências guardadas entre aberturas (câmera escolhida) |
+| `raiox/recursos/` | Imagens do programa (logotipo do Senac PR). Copiadas para o executável pelo `instalador/raiox.spec` |
+| `instalador/` | Configuração do PyInstaller (`raiox.spec`) e do Inno Setup (`raiox.iss`); veja [`context/instalador.md`](context/instalador.md) |
+| `.github/workflows/` | Workflow que gera o instalador do Windows |
 | `tests/` | Testes (`pytest`). `tests/dados/fotos/` tem fotos reais do colimador; `tests/dados/esperado/` tem as referências |
 | `context/` | Documentação de contexto para agentes |
-| `exames/` | Saída gerada em tempo de execução (`<paciente>/<data>/`). Não editar manualmente |
-| `gemini_key.txt` | Chave da API Gemini. **Segredo: nunca ler, exibir, copiar ou versionar** |
+| `exames/` | Saída gerada em tempo de execução (`<paciente>/<data>/`). Não editar manualmente. No programa instalado fica em `Documentos\RaioX\exames` |
+| `gemini_key.txt` | Chave da API Gemini. **Segredo: nunca ler, exibir, copiar ou versionar**. No programa instalado fica em `%APPDATA%\RaioX` |
 
 ## Como executar
 
@@ -48,7 +54,9 @@ ruff check . && ruff format --check .  # lint e formatação
 
 Ao adicionar ou atualizar uma dependência, fixe a versão em `requirements.txt` (programa) ou `requirements-dev.txt` (desenvolvimento).
 
-A chave vem da variável `GEMINI_API_KEY` ou de `gemini_key.txt`, ao lado do script.
+A chave vem da variável `GEMINI_API_KEY` ou de `gemini_key.txt`, ao lado do script. No programa instalado, ela é digitada na primeira abertura.
+
+O instalador do Windows é gerado pelo GitHub Actions ao publicar uma tag `v*`; veja [`context/instalador.md`](context/instalador.md). Os caminhos de dados mudam só quando `config.INSTALADO` é verdadeiro: não use `PASTA_RAIZ` para gravar dados, use `PASTA_BASE`, `CAMINHO_CHAVE` e `CAMINHO_LOG`.
 
 ## Convenções
 

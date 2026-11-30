@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 def obter_chave_gemini():
     """
-    Retorna a chave da variável GEMINI_API_KEY ou de um arquivo de texto da pasta do programa
+    Retorna a chave da variável GEMINI_API_KEY ou de um arquivo de texto da pasta da chave
     (aceita gemini_key.txt, gemini-key.txt, gemini-key.txt.txt etc.). Só a primeira palavra da
     primeira linha não vazia é usada, então textos extras no arquivo não atrapalham.
     """
@@ -28,7 +28,7 @@ def obter_chave_gemini():
     if chave:
         return chave
     try:
-        pasta = config.PASTA_RAIZ
+        pasta = config.CAMINHO_CHAVE.parent
         candidatos = [config.CAMINHO_CHAVE] + sorted(pasta.glob("gemini*key*.txt*"))
         for arquivo in candidatos:
             if arquivo.is_file():
@@ -38,6 +38,26 @@ def obter_chave_gemini():
     except (OSError, UnicodeDecodeError):
         pass
     return ""
+
+
+def salvar_chave(texto):
+    """
+    Grava a chave do Gemini em ``config.CAMINHO_CHAVE``, criando a pasta se preciso.
+
+    :param texto: Texto digitado pelo usuário. Espaços nas pontas são ignorados.
+    :return: A chave gravada.
+    :raises ValueError: Se o texto estiver vazio ou tiver espaços no meio.
+    :raises OSError: Se o arquivo não puder ser gravado.
+    """
+    chave = (texto or "").strip()
+    if not chave:
+        raise ValueError("A chave está vazia.")
+    if len(chave.split()) > 1:
+        raise ValueError("A chave não pode ter espaços. Cole só a chave copiada do AI Studio.")
+    config.CAMINHO_CHAVE.parent.mkdir(parents=True, exist_ok=True)
+    config.CAMINHO_CHAVE.write_text(chave + "\n", encoding="utf-8")
+    logger.info("Chave do Gemini gravada em %s", config.CAMINHO_CHAVE)
+    return chave
 
 
 def gemini_configurado():
@@ -58,9 +78,7 @@ def traduzir_erro(erro):
     t = str(erro)
     tl = t.lower()
     if "api key not valid" in tl or "api_key_invalid" in tl or "invalid api key" in tl:
-        dica = (
-            "A chave é inválida. Confira o arquivo gemini_key.txt (só a chave, sem texto extra)."
-        )
+        dica = "A chave é inválida. Use o botão CONFIGURAR CHAVE GEMINI para digitá-la de novo."
     elif "permission_denied" in tl or "403" in t:
         dica = (
             "Sem permissão. A chave pode estar desativada, restrita ou apagada: "

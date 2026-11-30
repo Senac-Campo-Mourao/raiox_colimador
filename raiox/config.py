@@ -2,22 +2,44 @@
 
 from pathlib import Path
 
+from raiox import pastas
+
 # Raiz do repositório (a pasta acima do pacote ``raiox``).
 PASTA_RAIZ = Path(__file__).resolve().parent.parent
 
-PASTA_BASE = PASTA_RAIZ / "exames"
+# No desenvolvimento, exames, chave e log ficam no repositório. No programa instalado no
+# Windows, a pasta do programa não aceita gravação: os exames vão para Documentos\RaioX\exames
+# e a chave e o log para %APPDATA%\RaioX.
+INSTALADO = pastas.programa_instalado()
+NOME_PASTA_PROGRAMA = "RaioX"
+if INSTALADO:
+    PASTA_DADOS = pastas.pasta_configuracao(NOME_PASTA_PROGRAMA)
+    PASTA_BASE = pastas.pasta_documentos() / NOME_PASTA_PROGRAMA / "exames"
+else:
+    PASTA_DADOS = PASTA_RAIZ
+    PASTA_BASE = PASTA_RAIZ / "exames"
+CAMINHO_LOG = PASTA_DADOS / "raiox.log"  # usado só no programa instalado
+CAMINHO_PREFERENCIAS = PASTA_DADOS / "preferencias.json"  # câmera escolhida etc.
+
+# Imagens que acompanham o programa (o PyInstaller as copia junto; veja instalador/raiox.spec)
+PASTA_RECURSOS = Path(__file__).resolve().parent / "recursos"
+CAMINHO_LOGO = PASTA_RECURSOS / "logo_senac_pr.png"
+ALTURA_LOGO = 44  # px no cabeçalho da janela
 FORMATO_DATA_HORA = "%d/%m/%Y %H:%M"
 FORMATO_NASCIMENTO = "%d/%m/%Y"
 INTERVALO_VIDEO_MS = 20
-CAMERA_INDICE = 0  # troque para 1 ou 2 se o programa abrir a câmera errada
+CAMERA_INDICE = 0  # câmera padrão; o botão "⚙ Câmera" da tela escolhe outra e a guarda
+CAMERAS_MAX_BUSCA = 4  # índices de câmera procurados (0 a CAMERAS_MAX_BUSCA - 1)
+MINIATURA_CAMERA = (200, 150)  # tamanho das miniaturas na janela de escolha da câmera
 
 # A chave do Gemini é lida da variável GEMINI_API_KEY ou, se não existir,
-# do arquivo gemini_key.txt (só a chave, numa linha) na pasta do programa.
-CAMINHO_CHAVE = PASTA_RAIZ / "gemini_key.txt"
+# do arquivo gemini_key.txt (só a chave, numa linha) em PASTA_DADOS. No programa
+# instalado, a chave é digitada na primeira abertura e gravada nesse arquivo.
+CAMINHO_CHAVE = PASTA_DADOS / "gemini_key.txt"
 
 # Modelos usados no pipeline. Se o primeiro falhar, tenta o seguinte.
-MODELOS_VISAO = ["gemini-2.5-flash", "gemini-flash-latest"]  # etapa 1: análise (texto)
-MODELOS_IMAGEM = ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"]  # etapa 2: gera a imagem
+MODELOS_VISAO = ["gemini-3.8-flash", "gemini-3.5-flash"]  # etapa 1: análise (texto)
+MODELOS_IMAGEM = ["gemini-3.1-flash-image", "gemini-3-pro-image"]  # etapa 2: gera a imagem
 TIMEOUT_GEMINI_MS = 180000
 
 # Colimação (campo de luz)

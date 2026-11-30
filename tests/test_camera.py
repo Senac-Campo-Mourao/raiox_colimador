@@ -1,9 +1,11 @@
 """Testes da abertura da câmera com ``cv2.VideoCapture`` falso."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
-from raiox import camera, config
+from raiox import camera, config, preferencias
 from raiox.interface import app
 
 QUADRO_BOM = np.full((4, 4, 3), 120, dtype=np.uint8)
@@ -120,6 +122,54 @@ def test_interface_avisa_conforme_o_estado(monkeypatch, estado, dialogo_esperado
         monkeypatch.setattr(
             app.messagebox, nome, lambda titulo, _texto, _n=nome: dialogos.append((_n, titulo))
         )
-    monkeypatch.setattr(camera, "abrir_camera", lambda: ("cap", estado))
-    assert app.SistemaRaioX.abrir_camera(None) == "cap"
+    pedidos = []
+    monkeypatch.setattr(
+        camera, "abrir_camera", lambda indice: pedidos.append(indice) or ("cap", estado)
+    )
+    assert app.SistemaRaioX.abrir_camera(SimpleNamespace(indice_camera=2)) == "cap"
+    assert pedidos == [2]  # abre a câmera escolhida pelo usuário
     assert dialogos == ([dialogo_esperado] if dialogo_esperado else [])
+
+
+def test_abre_primeiro_o_indice_pedido(cameras):
+    comportamento, criadas = cameras
+    comportamento[0] = (True, [QUADRO_BOM])
+    comportamento[3] = (True, [QUADRO_BOM])
+    cap, estado = camera.abrir_camera(3)
+    assert (cap.indice, estado) == (3, camera.ESTADO_OK)
+    assert criadas[0].indice == 3
+
+
+# ----------------------------------------------------------------------
+# Escolha da câmera
+# ----------------------------------------------------------------------
+def test_listar_cameras_devolve_so_as_que_enviam_imagem(cameras):
+    comportamento, criadas = cameras
+    comportamento[0] = (True, [QUADRO_BOM])
+    comportamento[1] = (True, [QUADRO_PRETO])  # abre, mas só imagem preta
+    comportamento[2] = (True, [QUADRO_BOM])
+    encontradas = camera.listar_cameras()
+    assert [indice for indice, _ in encontradas] == [0, 2]
+    assert all(quadro is not None for _, quadro in encontradas)
+    assert all(c.liberada for c in criadas)  # nenhuma fica presa
+
+
+def test_listar_cameras_sem_nenhuma(cameras):
+    assert camera.listar_cameras() == []
+
+
+def test_indice_preferido_sem_escolha_usa_o_padrao(monkeypatch):
+    monkeypatch.setattr(config, "CAMERA_INDICE", 0)
+    assert camera.indice_preferido() == 0
+
+
+def test_indice_preferido_usa_a_camera_escolhida(monkeypatch):
+    preferencias.salvar_preferencia("camera_indice", 2)
+    assert camera.indice_preferido() == 2
+
+
+@pytest.mark.parametrize("valor", [-1, "2", True, None, 1.5])
+def test_indice_preferido_ignora_valor_invalido(monkeypatch, valor):
+    monkeypatch.setattr(config, "CAMERA_INDICE", 0)
+    preferencias.salvar_preferencia("camera_indice", valor)
+    assert camera.indice_preferido() == 0

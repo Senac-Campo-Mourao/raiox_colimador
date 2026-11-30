@@ -6,15 +6,34 @@ import threading
 import tkinter as tk
 from datetime import datetime
 from pathlib import Path
-from tkinter import messagebox
+from tkinter import messagebox, simpledialog
 
 import cv2
 from PIL import Image, ImageTk
 
-from raiox import armazenamento, camera, colimacao, config, exames, imagem, paciente
+from raiox import (
+    armazenamento,
+    camera,
+    colimacao,
+    config,
+    exames,
+    imagem,
+    paciente,
+    preferencias,
+)
 from raiox.gemini import cliente, pipeline
+from raiox.interface import icones, selecao_camera
 
 logger = logging.getLogger(__name__)
+
+COR_AZUL = "#004b8e"  # cores do logotipo do Senac
+COR_LARANJA = "#f7971e"
+MARGEM_AREA = 20  # px livres em volta da imagem na área de vídeo
+TEXTO_RODAPE = (
+    "Desenvolvimento por Turma 202600145 - Técnico em Informática - Senac Campo Mourão com"
+)
+COR_RODAPE = "#181818"
+TAMANHO_ICONE = 14  # px dos ícones desenhados (coração, café, engrenagem)
 
 
 class SistemaRaioX:
@@ -28,7 +47,7 @@ class SistemaRaioX:
 
     def __init__(self, root):
         self.root = root
-        self.root.title("Captura de Colimador")
+        self.root.title("Simulador de Raio-X")
         self.root.geometry("950x820")
         self.root.configure(bg="#1e1e1e")
 
@@ -50,26 +69,92 @@ class SistemaRaioX:
         self.var_exame_sel = tk.StringVar(value=f"Selecionado: {self.exame_selecionado}")
         self.exames_filtrados = list(exames.LISTA_EXAMES)
 
-        self.cap = self.abrir_camera()
+        self.cap = None
+        self.indice_camera = camera.indice_preferido()
+        self._logo = None  # referências das imagens do Tkinter (senão somem da tela)
+        self._icone = None
 
+        self.definir_icone()
         self.criar_interface()
         self.verificar_fila_resultado()
+        self.iniciar_camera()
+        self.root.after(300, self.verificar_chave_inicial)
 
-        if self.cap is not None:
-            self.atualizar_video()
-        else:
-            self.label_video.configure(
-                text="Câmera não encontrada.\nConecte uma câmera e reinicie o programa.",
-                fg="white",
-                font=("Arial", 14),
-            )
+    # ------------------------------------------------------------------
+    # Logotipo
+    # ------------------------------------------------------------------
+    def definir_icone(self):
+        """Usa o logotipo como ícone da janela (se a imagem não abrir, fica o padrão)."""
+        try:
+            icone = Image.open(config.CAMINHO_LOGO)
+            icone.thumbnail((64, 64))
+            self._icone = ImageTk.PhotoImage(icone)
+            self.root.iconphoto(True, self._icone)
+        except (OSError, tk.TclError) as erro:
+            logger.warning("Ícone da janela não carregado: %s", erro)
 
     # ------------------------------------------------------------------
     # Câmera
     # ------------------------------------------------------------------
+    def iniciar_camera(self):
+        """Abre a câmera escolhida e começa o vídeo, ou avisa na tela que não há câmera."""
+        self.cap = self.abrir_camera()
+        self.btn_camera.configure(text=f" Câmera {self.indice_camera}")
+        if self.cap is not None:
+            self.label_video.configure(text="")
+            self.atualizar_video()
+        else:
+            self.label_video.configure(
+                image="",
+                text="Câmera não encontrada.\nConecte uma câmera e reinicie o programa\n"
+                "ou escolha outra no botão Câmera (engrenagem, embaixo à direita).",
+                fg="white",
+                font=("Arial", 14),
+            )
+
+    def parar_camera(self):
+        """Para o laço de vídeo e libera a câmera."""
+        if self.after_id is not None:
+            self.root.after_cancel(self.after_id)
+            self.after_id = None
+        if self.cap is not None:
+            self.cap.release()
+            self.cap = None
+
+    def escolher_camera(self):
+        """Procura as câmeras, deixa o usuário escolher uma e guarda a escolha."""
+        if self.processando:
+            messagebox.showinfo("Câmera", "Aguarde a radiografia terminar de ser gerada.")
+            return
+        self.parar_camera()  # no Windows, a câmera em uso não abre de novo para a busca
+        self.status_colimacao.set("Procurando câmeras...")
+        self.root.configure(cursor="watch")
+        self.root.update_idletasks()
+        try:
+            encontradas = camera.listar_cameras()
+        finally:
+            self.root.configure(cursor="")
+
+        if not encontradas:
+            messagebox.showwarning(
+                "Câmera",
+                "Nenhuma câmera está enviando imagem.\n"
+                "Verifique a conexão e se outro programa está usando a câmera.",
+            )
+        else:
+            escolha = selecao_camera.perguntar_camera(self.root, encontradas, self.indice_camera)
+            if escolha is not None and escolha != self.indice_camera:
+                self.indice_camera = escolha
+                try:
+                    preferencias.salvar_preferencia("camera_indice", escolha)
+                except OSError as erro:
+                    logger.warning("Não foi possível guardar a câmera escolhida: %s", erro)
+                logger.info("Câmera %d escolhida", escolha)
+        self.iniciar_camera()
+
     def abrir_camera(self):
         """Abre a câmera e avisa o usuário se ela estiver preta ou não for encontrada."""
-        cap, estado = camera.abrir_camera()
+        cap, estado = camera.abrir_camera(self.indice_camera)
         if estado == camera.ESTADO_IMAGEM_PRETA:
             messagebox.showwarning(
                 "Câmera preta",
@@ -89,8 +174,17 @@ class SistemaRaioX:
     # Interface
     # ------------------------------------------------------------------
     def criar_interface(self):
-        """Monta o painel de dados do exame (esquerda) e a área de vídeo (direita)."""
-        painel_esq = tk.Frame(self.root, bg="#2b2b2b", padx=20, pady=20, width=300)
+        """
+        Monta o cabeçalho com o logotipo, o painel de dados do exame (esquerda) e, à direita,
+        o vídeo com a barra de status e botões embaixo.
+
+        Os botões ficam sob o vídeo, e não no fim do painel esquerdo, para continuarem visíveis
+        em telas baixas (1366x768, comum nos computadores das escolas).
+        """
+        self.criar_cabecalho()
+        self.criar_rodape()  # antes dos painéis, para ocupar toda a largura embaixo
+
+        painel_esq = tk.Frame(self.root, bg="#2b2b2b", padx=20, pady=15, width=300)
         painel_esq.pack(side=tk.LEFT, fill=tk.Y)
 
         tk.Label(
@@ -214,30 +308,118 @@ class SistemaRaioX:
             pady=8,
         ).pack(fill=tk.X, pady=(0, 10))
 
+        painel_dir = tk.Frame(self.root, bg="#121212")
+        painel_dir.pack(side=tk.RIGHT, expand=True, fill=tk.BOTH)
+
+        self.criar_barra_acoes(painel_dir)  # empacotada antes, para nunca ser espremida
+
+        self.area_video = tk.Frame(painel_dir, bg="#121212")
+        self.area_video.pack(expand=True, fill=tk.BOTH)
+        self.label_video = tk.Label(self.area_video, bg="black")
+        self.label_video.pack(expand=True)
+
+    def criar_cabecalho(self):
+        """Faixa branca no topo com o logotipo e o nome do programa."""
+        cabecalho = tk.Frame(self.root, bg="white", padx=15, pady=6)
+        cabecalho.pack(side=tk.TOP, fill=tk.X)
+        tk.Frame(self.root, bg=COR_LARANJA, height=3).pack(side=tk.TOP, fill=tk.X)
+
+        try:
+            self._logo = ImageTk.PhotoImage(
+                imagem.preparar_logo(config.CAMINHO_LOGO, config.ALTURA_LOGO)
+            )
+            tk.Label(cabecalho, image=self._logo, bg="white").pack(side=tk.LEFT)
+        except OSError as erro:
+            logger.warning("Logotipo não carregado: %s", erro)
+
         tk.Label(
-            painel_esq,
+            cabecalho,
+            text="Simulador de Raio-X",
+            font=("Arial", 16, "bold"),
+            bg="white",
+            fg=COR_AZUL,
+        ).pack(side=tk.LEFT, padx=(15, 0))
+
+    def criar_rodape(self):
+        """Faixa no pé da janela com os créditos: "... com 💙 e ☕" (ícones desenhados)."""
+        rodape = tk.Frame(self.root, bg=COR_RODAPE, pady=3)
+        rodape.pack(side=tk.BOTTOM, fill=tk.X)
+        centro = tk.Frame(rodape, bg=COR_RODAPE)
+        centro.pack()
+        self._icones_rodape = [
+            ImageTk.PhotoImage(icones.coracao(TAMANHO_ICONE)),
+            ImageTk.PhotoImage(icones.cafe(TAMANHO_ICONE)),
+        ]
+        estilo = {"bg": COR_RODAPE, "fg": "#888888", "font": ("Arial", 9)}
+        tk.Label(centro, text=TEXTO_RODAPE + " ", **estilo).pack(side=tk.LEFT)
+        tk.Label(centro, image=self._icones_rodape[0], bg=COR_RODAPE).pack(side=tk.LEFT)
+        tk.Label(centro, text=" e ", **estilo).pack(side=tk.LEFT)
+        tk.Label(centro, image=self._icones_rodape[1], bg=COR_RODAPE).pack(side=tk.LEFT)
+
+    def criar_barra_acoes(self, painel):
+        """Barra sob o vídeo: mensagens de status, botões do exame e configurações."""
+        barra = tk.Frame(painel, bg="#2b2b2b", padx=15, pady=10)
+        barra.pack(side=tk.BOTTOM, fill=tk.X)
+
+        # Linha 1: mensagens de status (esquerda) e configurações (direita)
+        linha_status = tk.Frame(barra, bg="#2b2b2b")
+        linha_status.pack(fill=tk.X, pady=(0, 8))
+
+        # Discreto de propósito: trocar de câmera é ajuste do laboratório, não do aluno.
+        self._icone_engrenagem = ImageTk.PhotoImage(
+            icones.engrenagem(TAMANHO_ICONE - 2, (136, 136, 136))
+        )
+        self.btn_camera = tk.Button(
+            linha_status,
+            text=" Câmera",
+            image=self._icone_engrenagem,
+            compound=tk.LEFT,
+            font=("Arial", 9),
+            bg="#2b2b2b",
+            fg="#888888",
+            activebackground="#444444",
+            activeforeground="white",
+            bd=0,
+            relief=tk.FLAT,
+            cursor="hand2",
+            command=self.escolher_camera,
+        )
+        self.btn_camera.pack(side=tk.RIGHT, padx=(8, 0))
+
+        tk.Button(
+            linha_status,
+            text="CONFIGURAR CHAVE GEMINI",
+            font=("Arial", 8),
+            bg="#444444",
+            fg="white",
+            command=self.pedir_chave,
+        ).pack(side=tk.RIGHT)
+
+        mensagens = tk.Frame(linha_status, bg="#2b2b2b")
+        mensagens.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        tk.Label(
+            mensagens,
             textvariable=self.status_colimacao,
             bg="#2b2b2b",
             fg="#aaaaaa",
             font=("Arial", 9),
-            wraplength=260,
-            justify="left",
             anchor="w",
-        ).pack(fill=tk.X, pady=(0, 4))
-
+        ).pack(fill=tk.X)
         tk.Label(
-            painel_esq,
+            mensagens,
             textvariable=self.status_processo,
             bg="#2b2b2b",
             fg="#ffd166",
             font=("Arial", 9, "bold"),
-            wraplength=260,
-            justify="left",
             anchor="w",
-        ).pack(fill=tk.X, pady=(0, 10))
+        ).pack(fill=tk.X)
+
+        # Linha 2: botões do exame
+        linha_botoes = tk.Frame(barra, bg="#2b2b2b")
+        linha_botoes.pack(fill=tk.X)
 
         self.btn_capturar = tk.Button(
-            painel_esq,
+            linha_botoes,
             text="CAPTURAR E GERAR RX",
             font=("Arial", 12, "bold"),
             bg="#00a8cc",
@@ -245,10 +427,10 @@ class SistemaRaioX:
             height=2,
             command=self.salvar_exame,
         )
-        self.btn_capturar.pack(fill=tk.X, pady=5)
+        self.btn_capturar.pack(side=tk.LEFT, expand=True, fill=tk.BOTH, padx=(0, 5))
 
         self.btn_voltar = tk.Button(
-            painel_esq,
+            linha_botoes,
             text="VOLTAR PARA A CÂMERA",
             font=("Arial", 10, "bold"),
             bg="#444444",
@@ -256,22 +438,23 @@ class SistemaRaioX:
             state=tk.DISABLED,
             command=self.descongelar,
         )
-        self.btn_voltar.pack(fill=tk.X, pady=5)
+        self.btn_voltar.pack(side=tk.LEFT, fill=tk.Y, padx=5)
 
         tk.Button(
-            painel_esq,
+            linha_botoes,
             text="ABRIR PASTA DO EXAME",
             font=("Arial", 10, "bold"),
             bg="#6c5ce7",
             fg="white",
             command=self.abrir_pasta_exame,
-        ).pack(fill=tk.X, pady=5)
+        ).pack(side=tk.LEFT, fill=tk.Y, padx=(5, 0))
 
-        painel_dir = tk.Frame(self.root, bg="#121212")
-        painel_dir.pack(side=tk.RIGHT, expand=True, fill=tk.BOTH)
-
-        self.label_video = tk.Label(painel_dir, bg="black")
-        self.label_video.pack(expand=True)
+    def ajustar_a_area(self, img):
+        """Reduz a imagem para caber no espaço livre da área de vídeo (ou nos limites padrão)."""
+        largura, altura = self.area_video.winfo_width(), self.area_video.winfo_height()
+        if largura > 1 and altura > 1:  # a janela já foi desenhada
+            return imagem.ajustar_ao_painel(img, largura - MARGEM_AREA, altura - MARGEM_AREA)
+        return imagem.ajustar_ao_painel(img)
 
     def atualizar_hora(self):
         """Preenche o campo de data e horário com o momento atual."""
@@ -377,7 +560,7 @@ class SistemaRaioX:
                     preview = frame.copy()
                     x, y, w, h = self.rect_colimacao
                     cv2.rectangle(preview, (x, y), (x + w, y + h), (0, 255, 0), 2)
-                self.mostrar_imagem(preview)
+                self.mostrar_imagem(self.ajustar_a_area(preview))
 
     def descongelar(self):
         """Volta ao vídeo ao vivo e libera uma nova captura."""
@@ -418,7 +601,7 @@ class SistemaRaioX:
                 if ok:
                     radiografia = cv2.imread(str(arq_rx))
                     if radiografia is not None:
-                        self.mostrar_imagem(imagem.ajustar_ao_painel(radiografia))
+                        self.mostrar_imagem(self.ajustar_a_area(radiografia))
                     self.status_processo.set("Radiografia gerada.")
                     self.btn_voltar.configure(state=tk.NORMAL)
                 else:
@@ -458,7 +641,7 @@ class SistemaRaioX:
 
         # Mostra o recorte congelado enquanto a radiografia é gerada
         self.mostrar_imagem(
-            imagem.ajustar_ao_painel(cv2.flip(corte, 1) if config.CORTE_SEM_ESPELHO else corte)
+            self.ajustar_a_area(cv2.flip(corte, 1) if config.CORTE_SEM_ESPELHO else corte)
         )
         self.congelado = True
         self.btn_capturar.configure(state=tk.DISABLED)
@@ -525,13 +708,47 @@ class SistemaRaioX:
         motivo = (
             "instale a biblioteca: pip install google-genai"
             if not cliente.GENAI_OK
-            else "crie o arquivo gemini_key.txt (com a chave) ao lado do programa"
+            else "configure a chave no botão CONFIGURAR CHAVE GEMINI"
         )
         self.status_processo.set("Recorte salvo. Radiografia não gerada.")
         messagebox.showinfo(
             "Recorte salvo",
             f"Recorte salvo em:\n{arq_corte}\n\nPara gerar a radiografia, {motivo}.",
         )
+
+    # ------------------------------------------------------------------
+    # Chave do Gemini
+    # ------------------------------------------------------------------
+    def verificar_chave_inicial(self):
+        """Na primeira abertura (sem chave configurada), pede a chave do Gemini."""
+        if cliente.GENAI_OK and not cliente.obter_chave_gemini():
+            self.pedir_chave()
+
+    def pedir_chave(self):
+        """
+        Pede a chave do Gemini numa janela e a grava para as próximas aberturas.
+
+        :return: True se uma chave foi gravada.
+        """
+        texto = simpledialog.askstring(
+            "Chave do Gemini",
+            "Cole a chave da API do Gemini (criada no Google AI Studio).\n"
+            "Ela fica guardada neste computador e só é pedida uma vez.",
+            parent=self.root,
+            show="*",
+        )
+        if texto is None:  # cancelou
+            return False
+        try:
+            cliente.salvar_chave(texto)
+        except ValueError as erro:
+            messagebox.showwarning("Chave do Gemini", str(erro))
+            return False
+        except OSError as erro:
+            messagebox.showerror("Chave do Gemini", f"Não foi possível gravar a chave:\n{erro}")
+            return False
+        self.status_processo.set("Chave do Gemini configurada.")
+        return True
 
     def abrir_pasta_exame(self):
         """Abre a pasta do último exame ou, se ainda não houve captura, a pasta de exames."""
@@ -551,8 +768,5 @@ class SistemaRaioX:
     # ------------------------------------------------------------------
     def fechar(self):
         """Para o laço de vídeo, libera a câmera e fecha a janela."""
-        if self.after_id is not None:
-            self.root.after_cancel(self.after_id)
-        if self.cap is not None:
-            self.cap.release()
+        self.parar_camera()
         self.root.destroy()

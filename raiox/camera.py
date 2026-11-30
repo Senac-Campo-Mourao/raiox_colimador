@@ -5,7 +5,7 @@ import time
 
 import cv2
 
-from raiox import config
+from raiox import config, preferencias
 
 ESTADO_OK = "ok"
 ESTADO_IMAGEM_PRETA = "imagem_preta"
@@ -31,23 +31,41 @@ def _tentar_abrir(indice, backend):
     return cap, False
 
 
-def abrir_camera():
+def _backends():
+    """Backends do OpenCV a tentar, em ordem (no Windows, DirectShow e Media Foundation)."""
+    return [cv2.CAP_DSHOW, cv2.CAP_MSMF, None] if sys.platform.startswith("win") else [None]
+
+
+def indice_preferido():
+    """
+    Retorna o índice da câmera escolhida pelo usuário (guardado nas preferências) ou, se não
+    houver escolha válida, ``config.CAMERA_INDICE``.
+    """
+    indice = preferencias.ler_preferencias().get("camera_indice")
+    if isinstance(indice, int) and not isinstance(indice, bool) and indice >= 0:
+        return indice
+    return config.CAMERA_INDICE
+
+
+def abrir_camera(indice=None):
     """Procura uma câmera que esteja enviando imagem.
 
-    Tenta primeiro ``config.CAMERA_INDICE`` e depois os índices 0 a 3. No Windows, tenta
-    também os backends DirectShow e Media Foundation.
+    Tenta primeiro ``indice`` (ou ``config.CAMERA_INDICE``) e depois os outros índices até
+    ``config.CAMERAS_MAX_BUSCA``. No Windows, tenta também os backends DirectShow e Media
+    Foundation.
 
+    :param indice: Índice da câmera a tentar primeiro.
     :return: Tupla ``(cap, estado)``. ``estado`` é ``ESTADO_OK``; ``ESTADO_IMAGEM_PRETA``
         quando a câmera abriu mas só envia imagem preta (``cap`` é essa câmera); ou
         ``ESTADO_NAO_ENCONTRADA`` (``cap`` é ``None``).
     """
-    backends = [cv2.CAP_DSHOW, cv2.CAP_MSMF, None] if sys.platform.startswith("win") else [None]
-    indices = [config.CAMERA_INDICE] + [i for i in range(4) if i != config.CAMERA_INDICE]
+    primeiro = config.CAMERA_INDICE if indice is None else indice
+    indices = [primeiro] + [i for i in range(config.CAMERAS_MAX_BUSCA) if i != primeiro]
 
     reserva = None  # câmera que abriu mas só mandou imagem preta
-    for indice in indices:
-        for backend in backends:
-            cap, enviando = _tentar_abrir(indice, backend)
+    for indice_atual in indices:
+        for backend in _backends():
+            cap, enviando = _tentar_abrir(indice_atual, backend)
             if cap is None:
                 continue
             if enviando:
@@ -62,3 +80,25 @@ def abrir_camera():
     if reserva is not None:
         return reserva, ESTADO_IMAGEM_PRETA
     return None, ESTADO_NAO_ENCONTRADA
+
+
+def listar_cameras():
+    """
+    Procura as câmeras que estão enviando imagem, para o usuário escolher uma.
+
+    A câmera em uso deve ser liberada antes: no Windows, a mesma câmera não abre duas vezes.
+
+    :return: Lista de ``(indice, quadro)``, com um quadro de cada câmera encontrada.
+    """
+    encontradas = []
+    for indice in range(config.CAMERAS_MAX_BUSCA):
+        for backend in _backends():
+            cap, enviando = _tentar_abrir(indice, backend)
+            if cap is None:
+                continue
+            ok, quadro = cap.read() if enviando else (False, None)
+            cap.release()
+            if ok and quadro is not None:
+                encontradas.append((indice, quadro))
+                break
+    return encontradas

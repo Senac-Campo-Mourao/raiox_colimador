@@ -20,13 +20,24 @@ Uma webcam fica próxima à saída do colimador e filma a mesa de exame. O siste
 
 O fluxo detalhado está em [`context/fluxograma.md`](context/fluxograma.md).
 
-## Requisitos
+## Instalar no Windows
+
+1. Baixe o `Instalar_RaioX_<versão>.exe` mais recente na página [Releases](https://github.com/pedro0509/raiox_colimador/releases) do repositório.
+2. Execute o instalador. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo** (o instalador não tem assinatura digital paga).
+3. Abra o **Simulador de Raio-X** pelo atalho da área de trabalho ou do menu Iniciar.
+4. Na primeira vez, cole a chave da API do Gemini quando o programa pedir. Ela fica guardada no computador e pode ser trocada no botão **CONFIGURAR CHAVE GEMINI**.
+
+Os exames ficam em `Documentos\RaioX\exames`. O passo a passo completo de instalação e uso, com a solução de problemas comuns, está em [`instalador/README.md`](instalador/README.md). Para gerar uma nova versão do instalador, veja [`context/instalador.md`](context/instalador.md).
+
+## Rodar pelo código-fonte
+
+### Requisitos
 
 - Webcam posicionada perto da saída do colimador
 - [uv](https://docs.astral.sh/uv/) (ele instala o Python 3.14 com `tkinter`)
 - Chave da API do Google Gemini
 
-## Instalação
+### Instalação
 
 ```bash
 uv venv --python 3.14 --python-preference only-managed .venv
@@ -41,18 +52,18 @@ Configure a chave do Gemini de uma das formas abaixo:
 
 > O arquivo `gemini_key.txt` é secreto. Ele está no `.gitignore` e nunca deve ser enviado ao repositório.
 
-## Uso
+### Uso
 
 ```bash
 python raiox_colimador.py            # abre o simulador (precisa da câmera)
 python raiox_colimador.py --testar   # testa a biblioteca, a chave e os modelos, sem câmera
 ```
 
-Se o programa abrir a câmera errada, troque `CAMERA_INDICE` em [`raiox/config.py`](raiox/config.py). Nesse arquivo também ficam os limiares de detecção do campo de luz, de brilho e de nitidez.
+Se o programa abrir a câmera errada, clique no botão discreto **⚙ Câmera**, embaixo da imagem, e escolha a câmera certa; a escolha fica guardada. Os limiares de detecção do campo de luz, de brilho e de nitidez ficam em [`raiox/config.py`](raiox/config.py).
 
 ## Arquivos gerados
 
-Cada exame é salvo em `exames/<paciente>/<AAAA-MM-DD>/`:
+Cada exame é salvo em `exames/<paciente>/<AAAA-MM-DD>/` (no programa instalado, em `Documentos\RaioX\exames\<paciente>\<AAAA-MM-DD>\`):
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -70,6 +81,7 @@ O nome e a data de nascimento do paciente servem só para organizar esses arquiv
 | `raiox/` | Código da aplicação (câmera, colimação, imagem, Gemini, interface) |
 | `raiox/config.py` | Parâmetros ajustáveis |
 | `raiox/gemini/prompts.py` | Prompts enviados à IA |
+| `instalador/` | Configuração do instalador do Windows |
 | `tests/` | Testes automatizados |
 | `context/` | Documentação técnica do projeto |
 

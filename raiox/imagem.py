@@ -2,17 +2,31 @@
 
 import cv2
 import numpy as np
+from PIL import Image, ImageChops
 
 from raiox import colimacao, config
 
+LIMIAR_FUNDO_LOGO = 20  # diferença do branco a partir da qual o pixel é do desenho
 
-def ajustar_ao_painel(imagem):
-    """Reduz a imagem (se necessário) para caber no painel de exibição."""
+
+def ajustar_ao_painel(imagem, largura_max=None, altura_max=None):
+    """
+    Reduz a imagem (se necessário) para caber no painel de exibição.
+
+    :param imagem: Imagem BGR.
+    :param largura_max: Largura máxima; ``config.LARGURA_MAX_PAINEL`` se omitida.
+    :param altura_max: Altura máxima; ``config.ALTURA_MAX_PAINEL`` se omitida.
+    :return: A imagem, reduzida se não couber (nunca é ampliada).
+    """
+    largura_max = config.LARGURA_MAX_PAINEL if largura_max is None else largura_max
+    altura_max = config.ALTURA_MAX_PAINEL if altura_max is None else altura_max
     h, w = imagem.shape[:2]
-    escala = min(config.LARGURA_MAX_PAINEL / w, config.ALTURA_MAX_PAINEL / h, 1.0)
+    escala = min(largura_max / w, altura_max / h, 1.0)
     if escala < 1.0:
         imagem = cv2.resize(
-            imagem, (int(w * escala), int(h * escala)), interpolation=cv2.INTER_AREA
+            imagem,
+            (max(1, int(w * escala)), max(1, int(h * escala))),
+            interpolation=cv2.INTER_AREA,
         )
     return imagem
 
@@ -73,3 +87,36 @@ def preparar_recorte(frame, rect):
     if config.CORTE_SEM_ESPELHO:
         corte = cv2.flip(corte, 1)  # desfaz o espelhamento da tela
     return corte
+
+
+def preparar_logo(caminho, altura):
+    """
+    Abre o logotipo, corta a margem branca em volta e redimensiona para a altura dada.
+
+    :param caminho: Arquivo da imagem do logotipo.
+    :param altura: Altura final em pixels (a largura segue a proporção).
+    :return: ``PIL.Image`` em RGB.
+    :raises OSError: Se o arquivo não existir ou não for uma imagem.
+    """
+    logo = Image.open(caminho).convert("RGB")
+    branco = Image.new("RGB", logo.size, (255, 255, 255))
+    diferenca = ImageChops.difference(logo, branco).convert("L")
+    caixa = diferenca.point(lambda v: 255 if v > LIMIAR_FUNDO_LOGO else 0).getbbox()
+    if caixa:
+        logo = logo.crop(caixa)
+    largura = max(1, round(logo.width * altura / logo.height))
+    return logo.resize((largura, altura), Image.Resampling.LANCZOS)
+
+
+def miniatura_camera(quadro, tamanho):
+    """
+    Reduz um quadro da câmera para a janela de escolha, espelhado como o preview.
+
+    :param quadro: Quadro BGR da câmera (orientação real).
+    :param tamanho: ``(largura, altura)`` máximos.
+    :return: ``PIL.Image`` em RGB.
+    """
+    rgb = cv2.cvtColor(cv2.flip(quadro, 1), cv2.COLOR_BGR2RGB)
+    miniatura = Image.fromarray(rgb)
+    miniatura.thumbnail(tamanho)
+    return miniatura

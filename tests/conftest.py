@@ -18,6 +18,14 @@ def sem_chave_real(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def sem_preferencias_reais(monkeypatch, tmp_path):
+    """Grava as preferências (câmera escolhida etc.) numa pasta temporária."""
+    from raiox import config
+
+    monkeypatch.setattr(config, "CAMINHO_PREFERENCIAS", tmp_path / "prefs" / "preferencias.json")
+
+
+@pytest.fixture(autouse=True)
 def sem_espera(monkeypatch):
     """Elimina as pausas de repetição do pipeline Gemini."""
     monkeypatch.setattr("time.sleep", lambda _segundos: None)

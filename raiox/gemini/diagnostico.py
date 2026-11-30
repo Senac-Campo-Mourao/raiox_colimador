@@ -15,7 +15,7 @@ def testar_conexao():
         "Chave encontrada:",
         f"sim ({len(chave)} caracteres)"
         if chave
-        else "NÃO (crie o gemini_key.txt ao lado do programa)",
+        else f"NÃO (crie o arquivo {config.CAMINHO_CHAVE} só com a chave)",
     )
     if not (cliente.GENAI_OK and chave):
         return

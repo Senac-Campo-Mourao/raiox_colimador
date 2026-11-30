@@ -6,6 +6,9 @@ gemini*key*.txt*
 # Exames gerados em tempo de execução (dados de pacientes)
 exames/
 
+# Preferências locais (câmera escolhida)
+preferencias.json
+
 # Ambiente virtual
 .venv/
 venv/
