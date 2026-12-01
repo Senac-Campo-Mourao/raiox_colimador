@@ -38,17 +38,51 @@ def test_executavel_sem_terminal_nao_usa_stderr(monkeypatch, tmp_path):
             h.close()
 
 
-def test_testar_camera_mostra_o_resultado(monkeypatch, capsys):
-    class Cap:
-        liberada = False
-
-        def release(self):
-            Cap.liberada = True
-
-    monkeypatch.setattr(principal.camera, "abrir_camera", lambda indice: (Cap(), "ok"))
-    monkeypatch.setattr(principal.camera, "listar_cameras", lambda: [(1, None)])
+def test_testar_camera_mostra_cada_tentativa(monkeypatch, capsys):
+    respostas = {
+        0: ({"abriu": True, "imagem": True, "largura": 1280, "altura": 720, "segundos": 1.2}, ""),
+        1: (None, "INFO raiox.camera: Câmera 1 (padrão): aberta; lendo a primeira imagem..."),
+    }
+    monkeypatch.setattr(principal.sys, "platform", "linux")
+    monkeypatch.setattr(principal.config, "CAMERAS_MAX_BUSCA", 3)
+    monkeypatch.setattr(
+        principal,
+        "_executar_sonda",
+        lambda indice, _b, _r: respostas.get(indice, ({"abriu": False}, "")),
+    )
     principal.testar_camera()
     saida = capsys.readouterr().out
-    assert "Resultado: ok" in saida
-    assert "[1]" in saida
-    assert Cap.liberada
+    assert "OK, imagem 1280x720 em 1.2 s" in saida
+    assert "TRAVOU" in saida and "lendo a primeira imagem" in saida
+    assert "Câmera 2 | padrao | resolução do driver: não abriu" in saida
+
+
+def test_sonda_roda_em_outro_processo_com_tempo_limite(monkeypatch):
+    chamadas = []
+
+    def run(comando, **opcoes):
+        chamadas.append((comando, opcoes))
+        raise principal.subprocess.TimeoutExpired(
+            comando,
+            opcoes["timeout"],
+            stderr="INFO raiox.camera: Câmera 0 (DirectShow): abrindo...",
+        )
+
+    monkeypatch.setattr(principal.subprocess, "run", run)
+    monkeypatch.setattr(principal.config, "INSTALADO", False)
+    resultado, ultima = principal._executar_sonda(0, "dshow", (640, 480))
+    assert resultado is None
+    assert ultima.endswith("abrindo...")
+    comando, opcoes = chamadas[0]
+    assert comando[1:] == ["-m", "raiox", "--sonda-camera", "0", "dshow", "640x480"]
+    assert opcoes["timeout"] == principal.config.CAMERA_LIMITE_SONDA_S
+
+
+def test_no_executavel_a_sonda_chama_o_proprio_exe(monkeypatch):
+    monkeypatch.setattr(principal.config, "INSTALADO", True)
+    assert principal._comando_sonda(1, "msmf", None) == [
+        principal.sys.executable,
+        "--sonda-camera",
+        "1",
+        "msmf",
+    ]

@@ -111,7 +111,22 @@ def test_nao_forca_mjpg_por_padrao(cameras):
     comportamento[0] = (True, [QUADRO_BOM])
     cap, _ = camera.abrir_camera()
     assert camera.cv2.CAP_PROP_FOURCC not in cap.ajustes
+    # não pede resolução: com alguns drivers no Windows isso desliga a câmera e trava a leitura
+    assert camera.cv2.CAP_PROP_FRAME_WIDTH not in cap.ajustes
+
+
+def test_pede_a_resolucao_quando_configurada(cameras, monkeypatch):
+    comportamento, _ = cameras
+    comportamento[0] = (True, [QUADRO_BOM])
+    monkeypatch.setattr(config, "CAMERA_RESOLUCAO", (640, 480))
+    cap, _ = camera.abrir_camera()
     assert cap.ajustes[camera.cv2.CAP_PROP_FRAME_WIDTH] == 640
+    assert cap.ajustes[camera.cv2.CAP_PROP_FRAME_HEIGHT] == 480
+
+
+def test_no_windows_tenta_primeiro_o_media_foundation(monkeypatch):
+    monkeypatch.setattr(camera.sys, "platform", "win32")
+    assert camera._backends() == [camera.cv2.CAP_MSMF, camera.cv2.CAP_DSHOW]
 
 
 def test_forca_mjpg_quando_configurado(cameras, monkeypatch):

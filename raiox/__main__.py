@@ -11,7 +11,9 @@ A chave do Gemini fica no arquivo gemini_key.txt (ou na variável GEMINI_API_KEY
 instalado, ela é pedida na primeira abertura.
 """
 
+import json
 import logging
+import subprocess
 import sys
 import tkinter as tk
 from logging.handlers import RotatingFileHandler
@@ -82,20 +84,87 @@ def maximizar(root):
             pass  # fica no tamanho padrão
 
 
+def _comando_sonda(indice, nome_backend, resolucao):
+    """Linha de comando que roda uma sondagem de câmera num processo novo."""
+    if config.INSTALADO:
+        base = [sys.executable]  # o próprio RaioX.exe
+    else:
+        base = [sys.executable, "-m", "raiox"]
+    extra = [f"{resolucao[0]}x{resolucao[1]}"] if resolucao else []
+    return [*base, "--sonda-camera", str(indice), nome_backend, *extra]
+
+
+def _executar_sonda(indice, nome_backend, resolucao):
+    """
+    Roda uma sondagem num processo separado, encerrando-o se passar do tempo limite.
+
+    :return: ``(resultado, ultima_linha_do_log)``; ``resultado`` é ``None`` se travou.
+    """
+    try:
+        processo = subprocess.run(
+            _comando_sonda(indice, nome_backend, resolucao),
+            capture_output=True,
+            text=True,
+            timeout=config.CAMERA_LIMITE_SONDA_S,
+            cwd=config.PASTA_RAIZ,
+        )
+    except subprocess.TimeoutExpired as erro:
+        log = (
+            erro.stderr.decode(errors="replace") if isinstance(erro.stderr, bytes) else erro.stderr
+        )
+        linhas = [linha for linha in (log or "").splitlines() if "raiox.camera" in linha]
+        return None, (linhas[-1] if linhas else "")
+    for linha in reversed(processo.stdout.splitlines()):
+        if linha.startswith("{"):
+            return json.loads(linha), ""
+    return {"erro": (processo.stderr or "").strip().splitlines()[-1:]}, ""
+
+
 def testar_camera():
-    """Diagnóstico pelo terminal: tenta abrir a câmera e lista as que enviam imagem."""
-    print("Abrindo a câmera (cada tentativa aparece no log acima do resultado)...")
-    cap, estado = camera.abrir_camera(camera.indice_preferido())
-    print("Resultado:", estado)
-    if cap is not None:
-        cap.release()
-    encontradas = camera.listar_cameras()
-    print("Câmeras enviando imagem:", [indice for indice, _ in encontradas] or "nenhuma")
+    """
+    Diagnóstico pelo terminal: testa cada câmera com cada backend, com e sem pedir a
+    resolução 640x480, cada tentativa num processo separado com tempo limite.
+    """
+    print(f"Testando as câmeras (até {config.CAMERA_LIMITE_SONDA_S} s por tentativa)...\n")
+    nomes = ["msmf", "dshow"] if sys.platform.startswith("win") else ["padrao"]
+    for indice in range(config.CAMERAS_MAX_BUSCA):
+        for nome_backend in nomes:
+            for resolucao in (None, (640, 480)):
+                rotulo = (
+                    f"Câmera {indice} | {nome_backend:6} | "
+                    f"{'640x480' if resolucao else 'resolução do driver'}"
+                )
+                print(f"{rotulo}: testando...", end="", flush=True)
+                resultado, ultima = _executar_sonda(indice, nome_backend, resolucao)
+                if resultado is None:
+                    print(f"\r{rotulo}: TRAVOU (encerrado). Último passo: {ultima}")
+                elif "erro" in resultado:
+                    print(f"\r{rotulo}: ERRO {resultado['erro']}")
+                elif not resultado["abriu"]:
+                    print(f"\r{rotulo}: não abriu                ")
+                    break  # sem câmera neste índice; não adianta testar outra resolução
+                elif resultado["imagem"]:
+                    print(
+                        f"\r{rotulo}: OK, imagem {resultado['largura']}x{resultado['altura']} "
+                        f"em {resultado['segundos']} s"
+                    )
+                else:
+                    print(f"\r{rotulo}: abriu, mas sem imagem ({resultado['segundos']} s)")
+
+
+def sonda_camera(argumentos):
+    """Executa uma sondagem (processo filho do ``--testar-camera``) e imprime o JSON."""
+    indice, nome_backend = int(argumentos[0]), argumentos[1]
+    resolucao = tuple(int(v) for v in argumentos[2].split("x")) if len(argumentos) > 2 else None
+    print(json.dumps(camera.sondar(indice, nome_backend, resolucao)), flush=True)
 
 
 def main():
     """Executa o diagnóstico (``--testar``) ou abre a janela principal."""
     configurar_logging()
+    if "--sonda-camera" in sys.argv:
+        sonda_camera(sys.argv[sys.argv.index("--sonda-camera") + 1 :])
+        sys.exit(0)
     if "--testar-camera" in sys.argv:
         testar_camera()
         sys.exit(0)
