@@ -10,9 +10,10 @@ Simular um exame de raio-X para o ensino de posicionamento radiológico. Uma web
 
 Antes de alterar o código, leia os arquivos da pasta [`context/`](context/):
 
-- [`context/fluxograma.md`](context/fluxograma.md): fluxo completo do programa, da câmera ao RX gerado, com as funções envolvidas, os arquivos de saída e o modelo de threads.
+- [`context/fluxograma.md`](context/fluxograma.md): módulos, fluxo completo do programa (da câmera ao RX gerado) com as funções envolvidas, arquivos de saída, threads, logging e limitações conhecidas.
 - [`context/boas_praticas_python.md`](context/boas_praticas_python.md): regras de estilo, nomenclatura, imports, documentação, erros/logs e testes que todo código novo ou alterado deve seguir.
-- [`context/plano_refatoracao.md`](context/plano_refatoracao.md): tarefas da refatoração em andamento, com regras, estrutura alvo e critérios de aceite. Marque `[x]` ao concluir cada tarefa.
+- [`context/plano_refatoracao.md`](context/plano_refatoracao.md): histórico da refatoração para o pacote `raiox/` e a lista de mudanças de funcionalidade pendentes (seção "Fora do escopo").
+- [`context/instalador.md`](context/instalador.md): instalador do Windows (PyInstaller + Inno Setup + GitHub Actions), pastas do programa instalado, chave digitada na primeira abertura e como gerar uma versão.
 
 Ao adicionar documentação de contexto (decisões, requisitos, protocolos radiológicos, prompts), crie o arquivo em `context/` e liste-o acima.
 
@@ -20,10 +21,20 @@ Ao adicionar documentação de contexto (decisões, requisitos, protocolos radio
 
 | Caminho | Descrição |
 |---|---|
-| `raiox_colimador.py` | Aplicação inteira: interface Tkinter, captura OpenCV, detecção do colimador, pipeline Gemini |
+| `raiox_colimador.py` | Ponto de entrada; só chama `raiox.__main__.main()` |
+| `raiox/` | Pacote da aplicação. Um módulo por responsabilidade; veja a tabela em [`context/fluxograma.md`](context/fluxograma.md#módulos) |
+| `raiox/config.py` | Constantes ajustáveis (caminhos, modelos, limiares de detecção e verificação) |
+| `raiox/gemini/prompts.py` | Textos dos prompts do Gemini |
+| `raiox/interface/app.py` | Janela Tkinter; só interface e orquestração, sem regra de negócio |
+| `raiox/pastas.py` | Pastas do usuário (Documentos, `%APPDATA%`) usadas pelo programa instalado |
+| `raiox/preferencias.py` | Preferências guardadas entre aberturas (câmera escolhida) |
+| `raiox/recursos/` | Imagens do programa (logotipo do Senac PR). Copiadas para o executável pelo `instalador/raiox.spec` |
+| `instalador/` | Configuração do PyInstaller (`raiox.spec`) e do Inno Setup (`raiox.iss`); veja [`context/instalador.md`](context/instalador.md) |
+| `.github/workflows/` | Workflow que gera o instalador do Windows |
+| `tests/` | Testes (`pytest`). `tests/dados/fotos/` tem fotos reais do colimador; `tests/dados/esperado/` tem as referências |
 | `context/` | Documentação de contexto para agentes |
-| `exames/` | Saída gerada em tempo de execução (`<paciente>/<data>/`). Não editar manualmente |
-| `gemini_key.txt` | Chave da API Gemini. **Segredo: nunca ler, exibir, copiar ou versionar** |
+| `exames/` | Saída gerada em tempo de execução (`<paciente>/<data>/`). Não editar manualmente. No programa instalado fica em `Documentos\RaioX\exames` |
+| `gemini_key.txt` | Chave da API Gemini. **Segredo: nunca ler, exibir, copiar ou versionar**. No programa instalado fica em `%APPDATA%\RaioX` |
 
 ## Como executar
 
@@ -31,29 +42,38 @@ O ambiente virtual fica em `.venv/` e é criado com o [uv](https://docs.astral.s
 
 ```bash
 uv venv --python 3.14 --python-preference only-managed .venv   # só na primeira vez
-uv pip install -r requirements.txt
+uv pip install -r requirements-dev.txt   # dependências do programa + pytest e ruff
 source .venv/bin/activate
 
-python raiox_colimador.py            # abre a interface (exige câmera)
+python raiox_colimador.py            # abre a interface (exige câmera); o mesmo que python -m raiox
 python raiox_colimador.py --testar   # testa a biblioteca, a chave e os modelos, sem câmera
+
+pytest                               # testes (não usam câmera, rede nem a chave real)
+ruff check . && ruff format --check .  # lint e formatação
 ```
 
-Ao adicionar ou atualizar uma dependência, fixe a versão em `requirements.txt`.
+Ao adicionar ou atualizar uma dependência, fixe a versão em `requirements.txt` (programa) ou `requirements-dev.txt` (desenvolvimento).
 
-A chave vem da variável `GEMINI_API_KEY` ou de `gemini_key.txt`, ao lado do script.
+A chave vem da variável `GEMINI_API_KEY` ou de `gemini_key.txt`, ao lado do script. No programa instalado, ela é digitada na primeira abertura.
+
+O instalador do Windows é gerado pelo GitHub Actions ao publicar uma tag `v*`; veja [`context/instalador.md`](context/instalador.md). Os caminhos de dados mudam só quando `config.INSTALADO` é verdadeiro: não use `PASTA_RAIZ` para gravar dados, use `PASTA_BASE`, `CAMINHO_CHAVE` e `CAMINHO_LOG`.
 
 ## Convenções
 
 - Código, comentários, mensagens e nomes de funções/variáveis em **português** (sem acentos nos identificadores). Os prompts enviados ao Gemini ficam em inglês.
-- Parâmetros ajustáveis ficam como constantes no topo do script (seção "Configurações"). Prefira ajustar ali a espalhar números mágicos.
+- Parâmetros ajustáveis ficam em `raiox/config.py`. Prefira ajustar ali a espalhar números mágicos. Nos módulos, use `config.NOME` (não importe a constante solta), para que os testes possam alterá-la com `monkeypatch`.
+- Regra de negócio fica fora de `raiox/interface/`, em funções puras testáveis. A interface só lê campos, mostra diálogos e chama essas funções.
 - A interface Tkinter só pode ser alterada na thread principal. Trabalho demorado (chamadas ao Gemini) roda em thread e devolve o resultado por `fila_resultado`.
 - O retângulo verde de colimação aparece só no preview e nunca entra nos arquivos salvos.
 - O preview é espelhado. O recorte salvo e enviado ao Gemini volta à orientação real (`CORTE_SEM_ESPELHO`). Preserve isso: a lateralidade (marcador R/L) depende dela.
 - Os modelos Gemini ficam em listas com fallback (`MODELOS_VISAO`, `MODELOS_IMAGEM`). Ao trocar um modelo, mantenha pelo menos uma alternativa.
+- Use `logging` (`logger = logging.getLogger(__name__)`), não `print`. A exceção é o `--testar`, cuja saída é o próprio relatório.
 
 ## Cuidados
 
 - Não exponha nem registre em log o conteúdo de `gemini_key.txt`.
 - Nome e data de nascimento do paciente servem só para nomear e organizar os arquivos salvos. Nunca os use no processamento nem os envie ao Gemini.
 - Não apague nem sobrescreva arquivos em `exames/`: são resultados de exames.
-- Não há testes automatizados. Valide mudanças de lógica pura (detecção, ajuste de imagem) com imagens de `exames/*/*_CORTE.png` e a conexão com `--testar`.
+- Rode `pytest` e `ruff check .` antes de concluir qualquer mudança. Testes novos não podem usar câmera, rede nem a chave real: use os falsos de `tests/conftest.py`.
+- `tests/dados/esperado/` guarda referências do comportamento atual: detecção nas fotos reais, recorte final e o texto **exato** dos prompts. Se uma mudança intencional alterar algo disso, regenere a referência e explique no commit. Para os prompts: `ATUALIZAR_PROMPTS=1 pytest tests/test_gemini_pipeline.py -k prompts`.
+- `tests/dados/fotos/` contém fotos de pessoas reais. Não as publique fora do repositório.

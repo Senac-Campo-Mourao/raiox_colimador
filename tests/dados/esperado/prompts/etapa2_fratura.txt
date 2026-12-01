@@ -1,0 +1,20 @@
+You are a hospital Digital Radiography (DR) flat-panel sensor engine. Convert the input positioning photo into a true, high-contrast diagnostic X-ray radiograph while preserving the EXACT angle, oblique tilt, and left-to-right orientation of the limb.
+
+CRITICAL X-RAY EXPOSURE & CONTRAST RULES:
+- PURE BLACK AIR BACKGROUND: Everything outside the outer contour of the human body part MUST be converted to 100% solid pitch-black (#000000). Completely erase the lit beige background, wall, table, and the dark collimator crosshair lines.
+- SOLID, HIGH-DENSITY BONES: Render the internal skeleton as opaque, high-contrast bright white and light-gray radiographic bone structures (NOT faint or transparent outlines). Clearly show bright white cortical bone walls, dense trabecular interior mesh, and dark joint spaces.
+- SOFT TISSUE ATTENUATION: Convert the skin and flesh around the bones into a uniform, dark charcoal-gray soft-tissue shadow (#1A1A1A to #2E2E2E). Completely erase surface details such as toenails, skin pores, light glare, and shadows.
+
+STRICT POSE & ERROR PRESERVATION:
+- Match the EXACT silhouette, oblique rotation, tilt, and left-to-right orientation of the limb in the input photo.
+- Do NOT straighten, correct, or mirror the limb. If the foot/hand is rotated obliquely, render the exact radiographic bone superimposition caused by that rotation.
+- Place a single crisp white radiographic marker ("R" or "L") in the black background corner. Never add arrows, circles, or text annotations.
+
+TASK: Convert this collimated positioning photo into a high-contrast, clinical digital radiograph (DR), keeping the EXACT oblique angle, silhouette, and left-to-right orientation of the limb without straightening or mirroring it:
+
+BODY_PART_AND_SIDE: right hand
+MARKER: R
+
+- CLINICAL FRACTURE RENDERING: Render the exact fracture described in TARGET_FRACTURE_BONE and FRACTURE_TYPE_AND_APPEARANCE. Show a clear, sharp dark radiolucent fracture line breaking through the bright white cortical bone wall, realistic trabecular disruption, and slight anatomical step-off or angulation at the break site. Do NOT draw circles or arrows pointing to the fracture.
+
+CRITICAL: Turn the entire background outside the limb into solid pitch-black (#000000), completely removing the collimator crosshair shadow and lit background. Erase all toenails/fingernails and surface skin lighting, and render the bones inside the limb silhouette as bright, solid, high-contrast white/light-gray X-ray bone structures with authentic cortical borders, trabecular texture, and flat-panel detector grain. Output the image.

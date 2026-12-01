@@ -50,12 +50,12 @@ raiox_colimador/                  (raiz do repositório)
 
 ## Fase 0: Preparação e rede de segurança
 
-### [ ] T0.1 Inicializar o git
+### [x] T0.1 Inicializar o git
 - `git init`, conferir com `git status` que `gemini_key.txt`, `exames/` e `.venv/` estão ignorados, e fazer o commit inicial com o código atual.
 - **Aceite:** `git ls-files` não lista nenhum segredo nem exame.
 - **Depende de:** autorização do usuário para o commit.
 
-### [ ] T0.2 Configurar as ferramentas
+### [x] T0.2 Configurar as ferramentas
 - Criar `requirements-dev.txt` (`-r requirements.txt`, `pytest`, `ruff`, com versões fixadas).
 - Criar `pyproject.toml` com:
   - ruff: `line-length = 99`, regras `E`, `F`, `W`, `I` (imports), `N` (nomes), `B`, `UP`;
@@ -63,7 +63,7 @@ raiox_colimador/                  (raiz do repositório)
 - Rodar `ruff check` no código atual **só para registrar** a quantidade de avisos. Não corrigir nada ainda.
 - **Aceite:** `ruff check` e `pytest` rodam (o pytest sem testes ainda).
 
-### [ ] T0.3 Capturar imagens de teste (usuário)
+### [x] T0.3 Capturar imagens de teste (usuário)
 - Salvar em `tests/dados/` de 3 a 5 quadros **brutos** da câmera (antes do recorte):
   - campo de luz aceso com uma mão ou pé posicionado;
   - campo de luz apagado;
@@ -72,7 +72,7 @@ raiox_colimador/                  (raiz do repositório)
 - **Depende de:** o usuário, com a câmera e o colimador reais.
 - Enquanto as imagens não chegam, os testes da T0.5 usam imagens sintéticas geradas com numpy.
 
-### [ ] T0.4 Testes das funções puras (código atual)
+### [x] T0.4 Testes das funções puras (código atual)
 Importar `raiox_colimador.py` como está e testar:
 - `remover_acentos`, `limpar_nome` (acentos, símbolos, vazio vira `"paciente"`);
 - `data_nascimento_valida` (vazio, formato válido, inválido, data futura);
@@ -81,14 +81,14 @@ Importar `raiox_colimador.py` como está e testar:
 - `_bytes_da_imagem` e `_texto_da_resposta` com respostas falsas.
 - **Aceite:** todos passam sem câmera e sem rede.
 
-### [ ] T0.5 Testes de processamento de imagem (código atual)
+### [x] T0.5 Testes de processamento de imagem (código atual)
 - `detectar_colimacao`: retângulo claro sobre fundo escuro devolve o retângulo esperado (com margem); imagem escura devolve `None`; área fora do intervalo 2%–85% devolve `None`.
 - `verificar_imagem`: sem retângulo dá erro fatal; imagem escura, clara ou borrada gera os avisos certos.
 - `ajustar_foto`: mantém forma e tipo da imagem e aproxima o brilho médio do meio da escala.
 - `recortar` e `ajustar_ao_painel`: dimensões corretas.
 - Depois da T0.3, acrescentar testes com os quadros reais.
 
-### [ ] T0.6 Testes do pipeline Gemini (código atual)
+### [x] T0.6 Testes do pipeline Gemini (código atual)
 Com um cliente falso (mock de `genai.Client`):
 - caminho feliz: a etapa 1 recebe o prompt e a foto, a etapa 2 recebe a análise, o PNG é salvo e a análise é devolvida;
 - com e sem fratura: as instruções e a temperatura corretas;
@@ -102,24 +102,24 @@ Com um cliente falso (mock de `genai.Client`):
 
 Em cada tarefa, o código é **recortado e colado**, só com os imports ajustados. Os testes da Fase 0 passam a importar do novo módulo.
 
-### [ ] T1.1 `config.py` e `exames.py`
+### [x] T1.1 `config.py` e `exames.py`
 - Mover as constantes de "Configurações" para `raiox/config.py`, corrigindo `PASTA_BASE` e `CAMINHO_CHAVE` para a raiz (ver "Atenção a caminhos").
 - Mover `LISTA_EXAMES` para `raiox/exames.py`.
 - **Aceite:** um teste confirma que `PASTA_BASE` é `<raiz>/exames`.
 
-### [ ] T1.2 `paciente.py`
+### [x] T1.2 `paciente.py`
 - `remover_acentos`, `limpar_nome`, `data_nascimento_valida`.
 
-### [ ] T1.3 `colimacao.py` e `imagem.py`
+### [x] T1.3 `colimacao.py` e `imagem.py`
 - `detectar_colimacao`, `recortar` em `colimacao.py`.
 - `verificar_imagem`, `ajustar_foto`, `ajustar_ao_painel` em `imagem.py`.
 
-### [ ] T1.4 Pacote `gemini/`
+### [x] T1.4 Pacote `gemini/`
 - `cliente.py`: `obter_chave_gemini`, `gemini_configurado`, `_criar_cliente`, `traduzir_erro`, `_com_reserva`, `_bytes_da_imagem`, `_texto_da_resposta`.
 - `pipeline.py`: `gerar_radiografia_simulada`.
 - `diagnostico.py`: `testar_conexao`.
 
-### [ ] T1.5 `interface/app.py` e ponto de entrada
+### [x] T1.5 `interface/app.py` e ponto de entrada
 - Mover a classe `SistemaRaioX` para `raiox/interface/app.py`.
 - Criar `raiox/__main__.py` com `main()`, contendo o bloco `if __name__ == "__main__":` atual.
 - `raiox_colimador.py` passa a ter só o import e a chamada de `main()`.
@@ -129,30 +129,30 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
 
 ## Fase 2: Separar a lógica da interface
 
-### [ ] T2.1 `camera.py`
+### [x] T2.1 `camera.py`
 - Tirar `_tentar_abrir` e `abrir_camera` da classe da interface.
 - A função de abertura **não** mostra `messagebox`: devolve a câmera e um estado (`ok`, `imagem_preta`, `nao_encontrada`). A interface decide qual mensagem mostrar.
 - **Aceite:** testes com `cv2.VideoCapture` falso cobrem os três estados.
 
-### [ ] T2.2 `armazenamento.py`
+### [x] T2.2 `armazenamento.py`
 - Função pura que, a partir do nome, incidência, fratura e data/hora, devolve a pasta e os caminhos `_CORTE.png`, `_RX.png` e `_LAUDO.txt`.
 - Função que monta o texto do laudo (cabeçalho + análise).
 - Mover `abrir_pasta`.
 - **Aceite:** testes confirmam que os nomes gerados são idênticos aos atuais (`RX_<nome>_INC<n>[_FRATURA]_<hhmmss>_...`).
 
-### [ ] T2.3 Busca de exames
+### [x] T2.3 Busca de exames
 - Extrair a filtragem de `SistemaRaioX.filtrar_exames` para a função pura `exames.filtrar_exames(lista, termo)`.
 - **Aceite:** testes com acentos, maiúsculas e várias palavras.
 
-### [ ] T2.4 Suavização da colimação
+### [x] T2.4 Suavização da colimação
 - Extrair a média ponderada (0,7 anterior + 0,3 novo) de `atualizar_colimacao` para `colimacao.suavizar_retangulo(anterior, novo)`, com o peso em `config.py`.
 
-### [ ] T2.5 Preparação da captura
+### [x] T2.5 Preparação da captura
 - Extrair de `salvar_exame` a sequência verificar → ajustar → recortar → desfazer espelho para uma função `preparar_recorte(frame, rect)` fora da interface.
 - `salvar_exame` fica só com: ler os campos, mostrar diálogos, chamar as funções, atualizar a tela.
 - **Aceite:** `salvar_exame` com menos de 50 linhas; `preparar_recorte` testada.
 
-### [ ] T2.6 Dividir o pipeline Gemini
+### [x] T2.6 Dividir o pipeline Gemini
 - `prompts.py`: constantes e funções `montar_prompt_etapa_1(com_fratura)`, `montar_prompt_etapa_2(analise, com_fratura)`, `sistema_etapa_1()`.
 - `pipeline.py`: `analisar_posicionamento()` (etapa 1), `gerar_imagem()` (etapa 2) e `gerar_radiografia_simulada()` chamando as duas e salvando o PNG.
 - **Aceite:** o teste de instantâneo dos prompts (T0.6) continua passando sem alterar os arquivos de referência.
@@ -161,18 +161,19 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
 
 ## Fase 3: Qualidade
 
-### [ ] T3.1 Logging
+### [x] T3.1 Logging
 - Trocar todos os `print()` por `logging` (`logger = logging.getLogger(__name__)` em cada módulo).
 - Configurar o logging em `main()`. `testar_conexao` pode continuar usando `print`, porque a saída dele é para o terminal.
 - Garantir que a chave nunca aparece no log.
 
-### [ ] T3.2 Exceções específicas
+### [x] T3.2 Exceções específicas
 - Revisar cada `except Exception`:
   - `_com_reserva`: capturar os erros da biblioteca (`google.genai.errors.APIError` e erros de rede). Confirmar os nomes na versão instalada antes de usar.
   - `_texto_da_resposta`: capturar só o que `resposta.text` pode lançar.
   - Manter amplo, com `logger.exception`, apenas no laço de vídeo e na thread de geração.
+- **Feito de outro jeito:** `com_reserva` continuou com `except Exception` (comentado). A biblioteca lança erros de vários pacotes (`google.genai.errors`, `httpx2`, `pydantic`) além dos `RuntimeError` das próprias etapas; restringir a captura faria algumas falhas deixarem de tentar o modelo reserva, o que mudaria o comportamento. `texto_da_resposta` passou a capturar só `AttributeError`, `TypeError` e `ValueError`, e `abrir_pasta_exame` só `OSError`.
 
-### [ ] T3.3 Estilo e documentação
+### [x] T3.3 Estilo e documentação
 - Rodar `ruff format` e corrigir o `ruff check`.
 - Docstrings no padrão PEP 257 em todas as funções públicas.
 - Imports no padrão do guia (padrão / terceiros / locais).
@@ -183,11 +184,13 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
 ## Fase 4: Validação e documentação
 
 ### [ ] T4.1 Validação final
+- **Parte automática concluída:** `pytest` (131 testes), `ruff check .` e `ruff format --check .` passam; o ponto de entrada e o `--testar` foram testados com o Gemini simulado.
+- **Pendente (usuário):** rodar o `--testar` real e o teste manual com a câmera, abaixo.
 - `pytest` e `ruff check` passam.
 - `python raiox_colimador.py --testar` funciona.
 - **Teste manual (usuário):** abrir com a câmera, capturar com e sem fratura, conferir o RX, o laudo e os nomes dos arquivos em `exames/`.
 
-### [ ] T4.2 Atualizar o contexto
+### [x] T4.2 Atualizar o contexto
 - Atualizar [fluxograma.md](fluxograma.md) com os novos módulos.
 - Atualizar a tabela de estrutura e os comandos (`pytest`, `ruff`) no [AGENTS.md](../AGENTS.md).
 - Remover de [boas_praticas_python.md](boas_praticas_python.md) as divergências que deixaram de existir.
@@ -202,3 +205,5 @@ Mudanças de funcionalidade, para depois da refatoração e em tarefas próprias
 - Incluir o exame selecionado no nome do arquivo. Decisão pendente do usuário.
 - Remover `_FRATURA` do nome do arquivo, porque ele entrega o gabarito ao aluno.
 - Mover os prompts para arquivos de texto editáveis sem mexer no código.
+- Melhorar a detecção do campo de luz pequeno com fundo claro: falha nas fotos `cranio_ap`, `cranio_pa` e `cervical_ap` (veja "Limitações conhecidas" em [fluxograma.md](fluxograma.md)).
+- Rever `NITIDEZ_MIN`: as quatro fotos de coluna lombar geram aviso de desfoque (nitidez 4–10, limite 25).
