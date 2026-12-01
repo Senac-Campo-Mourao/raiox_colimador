@@ -94,30 +94,50 @@ def _comando_sonda(indice, nome_backend, resolucao):
     return [*base, "--sonda-camera", str(indice), nome_backend, *extra]
 
 
+def _encerrar_arvore(processo):
+    """
+    Encerra o processo e os filhos dele.
+
+    No Windows, o ``python.exe`` do ``.venv`` é um lançador que inicia outro processo do
+    Python. Encerrar só o lançador deixa o filho vivo, segurando a câmera travada, e aí
+    nenhum outro programa consegue abri-la (visto no Windows 10 do laboratório).
+    """
+    if sys.platform.startswith("win"):
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(processo.pid)], capture_output=True, check=False
+        )
+    else:
+        processo.kill()
+
+
 def _executar_sonda(indice, nome_backend, resolucao):
     """
-    Roda uma sondagem num processo separado, encerrando-o se passar do tempo limite.
+    Roda uma sondagem num processo separado, encerrando-o (com os filhos) se passar do
+    tempo limite.
 
     :return: ``(resultado, ultima_linha_do_log)``; ``resultado`` é ``None`` se travou.
     """
+    processo = subprocess.Popen(
+        _comando_sonda(indice, nome_backend, resolucao),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=config.PASTA_RAIZ,
+    )
     try:
-        processo = subprocess.run(
-            _comando_sonda(indice, nome_backend, resolucao),
-            capture_output=True,
-            text=True,
-            timeout=config.CAMERA_LIMITE_SONDA_S,
-            cwd=config.PASTA_RAIZ,
-        )
-    except subprocess.TimeoutExpired as erro:
-        log = (
-            erro.stderr.decode(errors="replace") if isinstance(erro.stderr, bytes) else erro.stderr
-        )
+        saida, log = processo.communicate(timeout=config.CAMERA_LIMITE_SONDA_S)
+    except subprocess.TimeoutExpired:
+        _encerrar_arvore(processo)
+        try:
+            _, log = processo.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            log = ""
         linhas = [linha for linha in (log or "").splitlines() if "raiox.camera" in linha]
         return None, (linhas[-1] if linhas else "")
-    for linha in reversed(processo.stdout.splitlines()):
+    for linha in reversed(saida.splitlines()):
         if linha.startswith("{"):
             return json.loads(linha), ""
-    return {"erro": (processo.stderr or "").strip().splitlines()[-1:]}, ""
+    return {"erro": (log or "").strip().splitlines()[-1:]}, ""
 
 
 def testar_camera():
@@ -138,6 +158,7 @@ def testar_camera():
                 resultado, ultima = _executar_sonda(indice, nome_backend, resolucao)
                 if resultado is None:
                     print(f"\r{rotulo}: TRAVOU (encerrado). Último passo: {ultima}")
+                    break  # este backend trava nesta câmera; não adianta outra resolução
                 elif "erro" in resultado:
                     print(f"\r{rotulo}: ERRO {resultado['erro']}")
                 elif not resultado["abriu"]:

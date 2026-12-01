@@ -57,25 +57,55 @@ def test_testar_camera_mostra_cada_tentativa(monkeypatch, capsys):
     assert "Câmera 2 | padrao | resolução do driver: não abriu" in saida
 
 
-def test_sonda_roda_em_outro_processo_com_tempo_limite(monkeypatch):
-    chamadas = []
+class ProcessoTravado:
+    """Imita um ``Popen`` cuja sondagem trava até ser encerrada."""
 
-    def run(comando, **opcoes):
-        chamadas.append((comando, opcoes))
-        raise principal.subprocess.TimeoutExpired(
-            comando,
-            opcoes["timeout"],
-            stderr="INFO raiox.camera: Câmera 0 (DirectShow): abrindo...",
-        )
+    pid = 4321
 
-    monkeypatch.setattr(principal.subprocess, "run", run)
+    def __init__(self, comando, **opcoes):
+        self.comando = comando
+        self.opcoes = opcoes
+        self.encerrado = False
+
+    def communicate(self, timeout=None):
+        if not self.encerrado:
+            raise principal.subprocess.TimeoutExpired(self.comando, timeout)
+        return "", "INFO raiox.camera: Câmera 0 (DirectShow): aberta; lendo a primeira imagem..."
+
+    def kill(self):
+        self.encerrado = True
+
+
+def test_sonda_travada_e_encerrada_com_o_tempo_limite(monkeypatch):
+    criados = []
+
+    def popen(comando, **opcoes):
+        criados.append(ProcessoTravado(comando, **opcoes))
+        return criados[-1]
+
+    monkeypatch.setattr(principal.subprocess, "Popen", popen)
+    monkeypatch.setattr(principal.sys, "platform", "linux")
     monkeypatch.setattr(principal.config, "INSTALADO", False)
     resultado, ultima = principal._executar_sonda(0, "dshow", (640, 480))
     assert resultado is None
-    assert ultima.endswith("abrindo...")
-    comando, opcoes = chamadas[0]
-    assert comando[1:] == ["-m", "raiox", "--sonda-camera", "0", "dshow", "640x480"]
-    assert opcoes["timeout"] == principal.config.CAMERA_LIMITE_SONDA_S
+    assert ultima.endswith("lendo a primeira imagem...")
+    assert criados[0].comando[1:] == ["-m", "raiox", "--sonda-camera", "0", "dshow", "640x480"]
+    assert criados[0].encerrado
+
+
+def test_no_windows_encerra_o_lancador_e_o_processo_filho(monkeypatch):
+    """O python.exe do .venv no Windows é um lançador: o filho também precisa morrer."""
+    comandos = []
+    processo = ProcessoTravado(["python"])
+
+    def run(comando, **_opcoes):
+        comandos.append(comando)
+        processo.encerrado = True
+
+    monkeypatch.setattr(principal.sys, "platform", "win32")
+    monkeypatch.setattr(principal.subprocess, "run", run)
+    principal._encerrar_arvore(processo)
+    assert comandos == [["taskkill", "/F", "/T", "/PID", "4321"]]
 
 
 def test_no_executavel_a_sonda_chama_o_proprio_exe(monkeypatch):
