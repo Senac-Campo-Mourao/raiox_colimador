@@ -147,28 +147,55 @@ def test_espera_ate_3_segundos_pela_primeira_imagem(cameras):
     assert config.CAMERA_LEITURAS_ESPERA * config.CAMERA_INTERVALO_ESPERA_S >= 3
 
 
-def test_no_windows_libera_a_camera_preta_antes_de_tentar_outro_backend(monkeypatch):
-    """No Windows a mesma câmera não abre duas vezes: a tentativa anterior precisa soltá-la."""
-    criadas = []
+def test_no_windows_usa_o_media_foundation_e_nunca_tenta_o_directshow(monkeypatch):
+    """Visto no Windows 10: o Media Foundation funciona e o DirectShow trava na leitura."""
+    backends_tentados = []
 
     def video_capture(indice, backend=None):
-        presa = any(not c.liberada for c in criadas)
-        if presa:  # como no Windows: outra abertura falha enquanto a câmera está presa
-            captura = CapturaFalsa(indice, False, [QUADRO_PRETO])
-        elif backend == camera.cv2.CAP_DSHOW:
-            captura = CapturaFalsa(indice, indice == 0, [QUADRO_PRETO])  # DirectShow: preta
-        else:
-            captura = CapturaFalsa(indice, indice == 0, [QUADRO_BOM])
-        captura.backend = backend
-        criadas.append(captura)
-        return captura
+        backends_tentados.append(backend)
+        if backend == camera.cv2.CAP_DSHOW:
+            raise AssertionError("o DirectShow não deveria ser tentado: ele trava")
+        return CapturaFalsa(indice, indice == 0, [QUADRO_BOM])
 
     monkeypatch.setattr(camera.cv2, "VideoCapture", video_capture)
     monkeypatch.setattr(camera.sys, "platform", "win32")
     monkeypatch.setattr(config, "CAMERA_INDICE", 0)
     cap, estado = camera.abrir_camera()
-    assert estado == camera.ESTADO_OK
-    assert cap.backend == camera.cv2.CAP_MSMF
+    assert (cap.indice, estado) == (0, camera.ESTADO_OK)
+    assert backends_tentados == [camera.cv2.CAP_MSMF]
+
+
+def test_camera_escura_no_media_foundation_nao_tenta_o_directshow(monkeypatch):
+    """Sala escura ou tampa fechada: usa a câmera mesmo assim, sem cair no DirectShow."""
+    backends_tentados = []
+
+    def video_capture(indice, backend=None):
+        backends_tentados.append((indice, backend))
+        if backend == camera.cv2.CAP_DSHOW and indice == 0:
+            raise AssertionError("o DirectShow não deveria ser tentado na câmera que já abriu")
+        return CapturaFalsa(indice, indice == 0, [QUADRO_PRETO])
+
+    monkeypatch.setattr(camera.cv2, "VideoCapture", video_capture)
+    monkeypatch.setattr(camera.sys, "platform", "win32")
+    monkeypatch.setattr(config, "CAMERA_INDICE", 0)
+    monkeypatch.setattr(config, "CAMERAS_MAX_BUSCA", 2)
+    cap, estado = camera.abrir_camera()
+    assert (cap.indice, estado) == (0, camera.ESTADO_IMAGEM_PRETA)
+    assert (0, camera.cv2.CAP_DSHOW) not in backends_tentados
+
+
+def test_listar_no_windows_nao_tenta_o_directshow_na_camera_que_abriu(monkeypatch):
+    backends_tentados = []
+
+    def video_capture(indice, backend=None):
+        backends_tentados.append((indice, backend))
+        return CapturaFalsa(indice, indice == 0, [QUADRO_BOM])
+
+    monkeypatch.setattr(camera.cv2, "VideoCapture", video_capture)
+    monkeypatch.setattr(camera.sys, "platform", "win32")
+    monkeypatch.setattr(config, "CAMERAS_MAX_BUSCA", 2)
+    assert [i for i, _ in camera.listar_cameras()] == [0]
+    assert (0, camera.cv2.CAP_DSHOW) not in backends_tentados
 
 
 def test_camera_preta_e_liberada_e_reaberta_no_fim(cameras):

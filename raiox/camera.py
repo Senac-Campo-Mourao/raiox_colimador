@@ -125,8 +125,10 @@ def abrir_camera(indice=None):
     Foundation.
 
     Uma câmera que abre mas só manda imagem preta é liberada na hora, porque no Windows a
-    mesma câmera não abre duas vezes e prendê-la impediria as outras tentativas. Se nenhuma
-    câmera mandar imagem, a primeira dessas é reaberta e devolvida.
+    mesma câmera não abre duas vezes e prendê-la impediria as outras tentativas. Nela, não se
+    tenta outro backend: o DirectShow trava com alguns drivers (visto no Windows 10 com o
+    ``--testar-camera``). Se nenhuma câmera mandar imagem, a primeira dessas é reaberta e
+    devolvida.
 
     :param indice: Índice da câmera a tentar primeiro.
     :return: Tupla ``(cap, estado)``. ``estado`` é ``ESTADO_OK``; ``ESTADO_IMAGEM_PRETA``
@@ -147,6 +149,9 @@ def abrir_camera(indice=None):
             cap.release()
             if reserva is None:
                 reserva = (indice_atual, backend)
+            # A câmera existe e abriu: a imagem preta vem da cena (tampa, sala escura), não do
+            # backend. Não tenta outro backend nela, porque o DirectShow trava com alguns drivers.
+            break
 
     if reserva is not None:
         cap = _criar_captura(*reserva)
@@ -177,7 +182,7 @@ def listar_cameras():
             cap.release()
             if ok and quadro is not None:
                 encontradas.append((indice, quadro))
-                break
+            break  # abriu por este backend: não tenta outro (o DirectShow pode travar)
     return encontradas
 
 
