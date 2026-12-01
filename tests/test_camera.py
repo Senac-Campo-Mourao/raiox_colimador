@@ -20,11 +20,13 @@ class CapturaFalsa:
         self.abre = abre
         self.quadros = list(quadros)
         self.liberada = False
+        self.ajustes = {}
 
     def isOpened(self):  # noqa: N802 - mesmo nome da API do OpenCV
         return self.abre
 
-    def set(self, *_args):
+    def set(self, propriedade, valor):
+        self.ajustes[propriedade] = valor
         return True
 
     def read(self):
@@ -102,6 +104,66 @@ def test_camera_boa_tem_preferencia_sobre_a_preta(cameras):
     cap, estado = camera.abrir_camera()
     assert (cap.indice, estado) == (1, camera.ESTADO_OK)
     assert criadas[0].liberada
+
+
+def test_nao_forca_mjpg_por_padrao(cameras):
+    comportamento, _ = cameras
+    comportamento[0] = (True, [QUADRO_BOM])
+    cap, _ = camera.abrir_camera()
+    assert camera.cv2.CAP_PROP_FOURCC not in cap.ajustes
+    assert cap.ajustes[camera.cv2.CAP_PROP_FRAME_WIDTH] == 640
+
+
+def test_forca_mjpg_quando_configurado(cameras, monkeypatch):
+    comportamento, _ = cameras
+    comportamento[0] = (True, [QUADRO_BOM])
+    monkeypatch.setattr(config, "CAMERA_FORCAR_MJPG", True)
+    cap, _ = camera.abrir_camera()
+    assert camera.cv2.CAP_PROP_FOURCC in cap.ajustes
+
+
+def test_espera_ate_3_segundos_pela_primeira_imagem(cameras):
+    """Webcams no Windows podem levar mais de 1 s para mandar a primeira imagem."""
+    comportamento, _ = cameras
+    leituras_ate_acordar = config.CAMERA_LEITURAS_ESPERA - 1
+    comportamento[0] = (True, [QUADRO_PRETO] * leituras_ate_acordar + [QUADRO_BOM])
+    cap, estado = camera.abrir_camera()
+    assert (cap.indice, estado) == (0, camera.ESTADO_OK)
+    assert config.CAMERA_LEITURAS_ESPERA * config.CAMERA_INTERVALO_ESPERA_S >= 3
+
+
+def test_no_windows_libera_a_camera_preta_antes_de_tentar_outro_backend(monkeypatch):
+    """No Windows a mesma câmera não abre duas vezes: a tentativa anterior precisa soltá-la."""
+    criadas = []
+
+    def video_capture(indice, backend=None):
+        presa = any(not c.liberada for c in criadas)
+        if presa:  # como no Windows: outra abertura falha enquanto a câmera está presa
+            captura = CapturaFalsa(indice, False, [QUADRO_PRETO])
+        elif backend == camera.cv2.CAP_DSHOW:
+            captura = CapturaFalsa(indice, indice == 0, [QUADRO_PRETO])  # DirectShow: preta
+        else:
+            captura = CapturaFalsa(indice, indice == 0, [QUADRO_BOM])
+        captura.backend = backend
+        criadas.append(captura)
+        return captura
+
+    monkeypatch.setattr(camera.cv2, "VideoCapture", video_capture)
+    monkeypatch.setattr(camera.sys, "platform", "win32")
+    monkeypatch.setattr(config, "CAMERA_INDICE", 0)
+    cap, estado = camera.abrir_camera()
+    assert estado == camera.ESTADO_OK
+    assert cap.backend == camera.cv2.CAP_MSMF
+
+
+def test_camera_preta_e_liberada_e_reaberta_no_fim(cameras):
+    comportamento, criadas = cameras
+    comportamento[1] = (True, [QUADRO_PRETO])
+    cap, estado = camera.abrir_camera()
+    assert (cap.indice, estado) == (1, camera.ESTADO_IMAGEM_PRETA)
+    primeira = next(c for c in criadas if c.indice == 1)
+    assert primeira.liberada and primeira is not cap
+    assert not cap.liberada
 
 
 def test_nenhuma_camera_encontrada(cameras):

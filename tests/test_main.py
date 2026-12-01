@@ -36,3 +36,19 @@ def test_executavel_sem_terminal_nao_usa_stderr(monkeypatch, tmp_path):
     finally:
         for h in handlers:
             h.close()
+
+
+def test_testar_camera_mostra_o_resultado(monkeypatch, capsys):
+    class Cap:
+        liberada = False
+
+        def release(self):
+            Cap.liberada = True
+
+    monkeypatch.setattr(principal.camera, "abrir_camera", lambda indice: (Cap(), "ok"))
+    monkeypatch.setattr(principal.camera, "listar_cameras", lambda: [(1, None)])
+    principal.testar_camera()
+    saida = capsys.readouterr().out
+    assert "Resultado: ok" in saida
+    assert "[1]" in saida
+    assert Cap.liberada

@@ -30,6 +30,14 @@ FORMATO_NASCIMENTO = "%d/%m/%Y"
 INTERVALO_VIDEO_MS = 20
 CAMERA_INDICE = 0  # câmera padrão; o botão "⚙ Câmera" da tela escolhe outra e a guarda
 CAMERAS_MAX_BUSCA = 4  # índices de câmera procurados (0 a CAMERAS_MAX_BUSCA - 1)
+# Espera pela primeira imagem ao abrir a câmera: 60 leituras x 0,05 s = 3 s. No Windows,
+# várias webcams demoram mais de 1 s para "acordar".
+CAMERA_LEITURAS_ESPERA = 60
+CAMERA_INTERVALO_ESPERA_S = 0.05
+# Forçar o formato MJPG. Desligado: com o DirectShow, alguns drivers param de mandar imagem.
+CAMERA_FORCAR_MJPG = False
+# Leituras seguidas sem imagem (a ~50 por segundo) até avisar que a câmera parou.
+CAMERA_FALHAS_AVISO = 100
 MINIATURA_CAMERA = (200, 150)  # tamanho das miniaturas na janela de escolha da câmera
 
 # A chave do Gemini é lida da variável GEMINI_API_KEY ou, se não existir,

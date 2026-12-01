@@ -335,3 +335,17 @@ def test_rodape_com_os_creditos_e_os_icones(janela):
     assert "Turma 202600145" in app.TEXTO_RODAPE
     assert len(janela.sistema._icones_rodape) == 2  # coração e café
     assert all(i.width() == app.TAMANHO_ICONE for i in janela.sistema._icones_rodape)
+
+
+def test_avisa_quando_a_camera_para_de_enviar_imagem(janela, monkeypatch):
+    monkeypatch.setattr(config, "CAMERA_FALHAS_AVISO", 3)
+    janela.camera.read = lambda: (False, None)
+    for _ in range(3):
+        janela.sistema._ler_e_mostrar()
+    assert "não está enviando imagem" in janela.sistema.status_processo.get()
+
+    quadro = cv2.imread(str(PASTA_FOTOS / "mao.jpeg"))
+    janela.camera.read = lambda: (True, quadro.copy())
+    janela.sistema._ler_e_mostrar()
+    assert janela.sistema.status_processo.get() == ""  # a imagem voltou
+    assert janela.sistema.falhas_leitura == 0
