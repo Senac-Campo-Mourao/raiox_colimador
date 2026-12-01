@@ -95,3 +95,30 @@ ruff check . && ruff format --check .   # lint e formatação
 ```
 
 As convenções de código estão em [`context/boas_praticas_python.md`](context/boas_praticas_python.md) e em [`AGENTS.md`](AGENTS.md).
+
+
+# só na primeira vez: instalar o uv
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+# feche e abra o PowerShell de novo
+
+git clone https://github.com/Senac-Campo-Mourao/raiox_colimador.git   # ou: git pull, se já tiver a pasta
+cd raiox_colimador
+git checkout refatoracao
+
+uv venv --python 3.14 --python-preference only-managed .venv
+uv pip install -r requirements.txt
+.venv\Scripts\activate
+
+3. Primeiro o diagnóstico da câmera:
+
+
+python raiox_colimador.py --testar-camera
+Ele mostra cada tentativa, por exemplo Câmera 0 (DirectShow): enviando imagem ou abriu, mas só imagem preta. Me mande essa saída, principalmente se a câmera não aparecer.
+
+4. Depois abra o programa:
+
+
+python raiox_colimador.py
+Ponha a chave do Gemini num arquivo gemini_key.txt dentro da pasta raiox_colimador. Pelo código-fonte, sem esse arquivo, a janela pede a chave e grava exatamente nesse arquivo.
+
+Feche o executável antigo antes de testar. Se ele estiver aberto, ele segura a câmera e o teste falha por isso.
