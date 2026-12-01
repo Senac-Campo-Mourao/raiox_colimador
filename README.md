@@ -57,6 +57,7 @@ Configure a chave do Gemini de uma das formas abaixo:
 ```bash
 python raiox_colimador.py            # abre o simulador (precisa da câmera)
 python raiox_colimador.py --testar   # testa a biblioteca, a chave e os modelos, sem câmera
+python raiox_colimador.py --testar-camera   # mostra cada tentativa de abrir a câmera
 ```
 
 Se o programa abrir a câmera errada, clique no botão discreto **⚙ Câmera**, embaixo da imagem, e escolha a câmera certa; a escolha fica guardada. Os limiares de detecção do campo de luz, de brilho e de nitidez ficam em [`raiox/config.py`](raiox/config.py).

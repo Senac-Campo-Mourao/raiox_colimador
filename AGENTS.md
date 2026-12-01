@@ -47,6 +47,7 @@ source .venv/bin/activate
 
 python raiox_colimador.py            # abre a interface (exige câmera); o mesmo que python -m raiox
 python raiox_colimador.py --testar   # testa a biblioteca, a chave e os modelos, sem câmera
+python raiox_colimador.py --testar-camera   # mostra cada tentativa de abrir a câmera (índice e backend)
 
 pytest                               # testes (não usam câmera, rede nem a chave real)
 ruff check . && ruff format --check .  # lint e formatação

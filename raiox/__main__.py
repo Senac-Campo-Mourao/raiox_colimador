@@ -4,6 +4,7 @@ Uso::
 
     python raiox_colimador.py            # abre a interface (exige câmera)
     python raiox_colimador.py --testar   # testa a conexão com o Gemini, sem câmera
+    python raiox_colimador.py --testar-camera   # mostra cada tentativa de abrir a câmera
     python -m raiox                      # o mesmo que raiox_colimador.py
 
 A chave do Gemini fica no arquivo gemini_key.txt (ou na variável GEMINI_API_KEY). No programa
@@ -16,7 +17,7 @@ import tkinter as tk
 from logging.handlers import RotatingFileHandler
 from tkinter import messagebox
 
-from raiox import config
+from raiox import camera, config
 from raiox.gemini import diagnostico
 from raiox.interface import app
 
@@ -81,9 +82,23 @@ def maximizar(root):
             pass  # fica no tamanho padrão
 
 
+def testar_camera():
+    """Diagnóstico pelo terminal: tenta abrir a câmera e lista as que enviam imagem."""
+    print("Abrindo a câmera (cada tentativa aparece no log acima do resultado)...")
+    cap, estado = camera.abrir_camera(camera.indice_preferido())
+    print("Resultado:", estado)
+    if cap is not None:
+        cap.release()
+    encontradas = camera.listar_cameras()
+    print("Câmeras enviando imagem:", [indice for indice, _ in encontradas] or "nenhuma")
+
+
 def main():
     """Executa o diagnóstico (``--testar``) ou abre a janela principal."""
     configurar_logging()
+    if "--testar-camera" in sys.argv:
+        testar_camera()
+        sys.exit(0)
     if "--testar" in sys.argv:
         diagnostico.testar_conexao()
         sys.exit(0)

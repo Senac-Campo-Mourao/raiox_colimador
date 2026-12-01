@@ -58,6 +58,7 @@ class SistemaRaioX:
         self.congelado = False
         self.processando = False
         self.after_id = None
+        self.falhas_leitura = 0  # leituras seguidas sem imagem da câmera
         self.incidencia_var = tk.StringVar(value="1")
         self.var_fratura = tk.BooleanVar(value=False)
         self.status_colimacao = tk.StringVar(value="Colimação: aguardando imagem...")
@@ -99,6 +100,7 @@ class SistemaRaioX:
     def iniciar_camera(self):
         """Abre a câmera escolhida e começa o vídeo, ou avisa na tela que não há câmera."""
         self.cap = self.abrir_camera()
+        self.falhas_leitura = 0
         self.btn_camera.configure(text=f" Câmera {self.indice_camera}")
         if self.cap is not None:
             self.label_video.configure(text="")
@@ -540,6 +542,19 @@ class SistemaRaioX:
         """Lê um quadro da câmera, detecta o campo de luz e mostra o preview."""
         if not self.congelado:
             ret, frame = self.cap.read()
+            if not ret or frame is None:
+                self.falhas_leitura += 1
+                if self.falhas_leitura == config.CAMERA_FALHAS_AVISO:
+                    logger.warning("A câmera parou de enviar imagem")
+                    self.status_processo.set(
+                        "A câmera não está enviando imagem. Clique em Câmera "
+                        "(engrenagem, embaixo à direita) para procurar de novo."
+                    )
+                return
+            if self.falhas_leitura:
+                if self.falhas_leitura >= config.CAMERA_FALHAS_AVISO:
+                    self.status_processo.set("")
+                self.falhas_leitura = 0
             if ret:
                 if float(frame.mean()) < 3:
                     self.status_processo.set(

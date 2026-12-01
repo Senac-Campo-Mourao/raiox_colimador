@@ -116,6 +116,7 @@ O nome e a data de nascimento do paciente servem só para nomear as pastas e os 
 | O que aparece | O que fazer |
 |---|---|
 | **"Câmera não encontrada"** ou **"Erro de câmera"** | Confira se a webcam está conectada. Feche Teams, Zoom, navegador ou outro programa que use a câmera e abra o simulador de novo. |
+| A luz da webcam **acende e apaga** ao abrir o programa, e a imagem não aparece | Feche o programa, confira se nenhum outro programa está usando a câmera e abra de novo. A busca pela câmera leva alguns segundos. Se continuar, clique em **⚙ Câmera** para procurar de novo e envie o arquivo de log (abaixo) ao responsável técnico: ele registra cada tentativa de abrir a câmera. |
 | **"Câmera preta"** | Confira a tampa ou a chave de privacidade da webcam e se outro programa está usando a câmera. |
 | O programa abre **a câmera errada** (por exemplo, a do notebook) | Clique em **⚙ Câmera** e escolha a câmera da mesa (veja "Escolher a webcam", no passo 5). |
 | **"Campo de luz não detectado"** / **"Imagem inadequada"** | Acenda o campo de luz e diminua a luz da sala. Fundo e roupas muito claros (camiseta branca, parede clara) atrapalham, principalmente com campo pequeno, como crânio e cervical. |
