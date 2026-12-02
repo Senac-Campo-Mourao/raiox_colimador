@@ -38,17 +38,81 @@ def test_executavel_sem_terminal_nao_usa_stderr(monkeypatch, tmp_path):
             h.close()
 
 
-def test_testar_camera_mostra_o_resultado(monkeypatch, capsys):
-    class Cap:
-        liberada = False
-
-        def release(self):
-            Cap.liberada = True
-
-    monkeypatch.setattr(principal.camera, "abrir_camera", lambda indice: (Cap(), "ok"))
-    monkeypatch.setattr(principal.camera, "listar_cameras", lambda: [(1, None)])
+def test_testar_camera_mostra_cada_tentativa(monkeypatch, capsys):
+    respostas = {
+        0: ({"abriu": True, "imagem": True, "largura": 1280, "altura": 720, "segundos": 1.2}, ""),
+        1: (None, "INFO raiox.camera: Câmera 1 (padrão): aberta; lendo a primeira imagem..."),
+    }
+    monkeypatch.setattr(principal.sys, "platform", "linux")
+    monkeypatch.setattr(principal.config, "CAMERAS_MAX_BUSCA", 3)
+    monkeypatch.setattr(
+        principal,
+        "_executar_sonda",
+        lambda indice, _b, _r: respostas.get(indice, ({"abriu": False}, "")),
+    )
     principal.testar_camera()
     saida = capsys.readouterr().out
-    assert "Resultado: ok" in saida
-    assert "[1]" in saida
-    assert Cap.liberada
+    assert "OK, imagem 1280x720 em 1.2 s" in saida
+    assert "TRAVOU" in saida and "lendo a primeira imagem" in saida
+    assert "Câmera 2 | padrao | resolução do driver: não abriu" in saida
+
+
+class ProcessoTravado:
+    """Imita um ``Popen`` cuja sondagem trava até ser encerrada."""
+
+    pid = 4321
+
+    def __init__(self, comando, **opcoes):
+        self.comando = comando
+        self.opcoes = opcoes
+        self.encerrado = False
+
+    def communicate(self, timeout=None):
+        if not self.encerrado:
+            raise principal.subprocess.TimeoutExpired(self.comando, timeout)
+        return "", "INFO raiox.camera: Câmera 0 (DirectShow): aberta; lendo a primeira imagem..."
+
+    def kill(self):
+        self.encerrado = True
+
+
+def test_sonda_travada_e_encerrada_com_o_tempo_limite(monkeypatch):
+    criados = []
+
+    def popen(comando, **opcoes):
+        criados.append(ProcessoTravado(comando, **opcoes))
+        return criados[-1]
+
+    monkeypatch.setattr(principal.subprocess, "Popen", popen)
+    monkeypatch.setattr(principal.sys, "platform", "linux")
+    monkeypatch.setattr(principal.config, "INSTALADO", False)
+    resultado, ultima = principal._executar_sonda(0, "dshow", (640, 480))
+    assert resultado is None
+    assert ultima.endswith("lendo a primeira imagem...")
+    assert criados[0].comando[1:] == ["-m", "raiox", "--sonda-camera", "0", "dshow", "640x480"]
+    assert criados[0].encerrado
+
+
+def test_no_windows_encerra_o_lancador_e_o_processo_filho(monkeypatch):
+    """O python.exe do .venv no Windows é um lançador: o filho também precisa morrer."""
+    comandos = []
+    processo = ProcessoTravado(["python"])
+
+    def run(comando, **_opcoes):
+        comandos.append(comando)
+        processo.encerrado = True
+
+    monkeypatch.setattr(principal.sys, "platform", "win32")
+    monkeypatch.setattr(principal.subprocess, "run", run)
+    principal._encerrar_arvore(processo)
+    assert comandos == [["taskkill", "/F", "/T", "/PID", "4321"]]
+
+
+def test_no_executavel_a_sonda_chama_o_proprio_exe(monkeypatch):
+    monkeypatch.setattr(principal.config, "INSTALADO", True)
+    assert principal._comando_sonda(1, "msmf", None) == [
+        principal.sys.executable,
+        "--sonda-camera",
+        "1",
+        "msmf",
+    ]

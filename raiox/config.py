@@ -36,6 +36,10 @@ CAMERA_LEITURAS_ESPERA = 60
 CAMERA_INTERVALO_ESPERA_S = 0.05
 # Forçar o formato MJPG. Desligado: com o DirectShow, alguns drivers param de mandar imagem.
 CAMERA_FORCAR_MJPG = False
+# Resolução pedida à câmera, ex.: (640, 480). None usa a do driver: pedir outra reinicia a
+# transmissão e, com alguns drivers no Windows, a câmera desliga e a leitura trava.
+CAMERA_RESOLUCAO = None
+CAMERA_LIMITE_SONDA_S = 20  # tempo máximo de cada tentativa no --testar-camera
 # Leituras seguidas sem imagem (a ~50 por segundo) até avisar que a câmera parou.
 CAMERA_FALHAS_AVISO = 100
 MINIATURA_CAMERA = (200, 150)  # tamanho das miniaturas na janela de escolha da câmera

@@ -7,6 +7,7 @@ import tkinter as tk
 from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox, simpledialog
+from tkinter.scrolledtext import ScrolledText
 
 import cv2
 from PIL import Image, ImageTk
@@ -31,6 +32,33 @@ COR_LARANJA = "#f7971e"
 MARGEM_AREA = 20  # px livres em volta da imagem na área de vídeo
 TEXTO_RODAPE = (
     "Desenvolvimento por Turma 202600145 - Técnico em Informática - Senac Campo Mourão com"
+)
+TEXTO_CREDITOS = (
+    "Projeto Simulador de Raio-X - Senac PR, Unidade de Campo Mourão\n\n"
+    "Instrutor e coordenador do curso de Técnico em Informática\n"
+    "Pedro Manoel Rosa Domingues Santos\n\n"
+    "Gerentes de projeto\n"
+    "Tayara Fernanda Sanches Gouveia Dias (Planejamento e Integração)\n"
+    "Alexandre Kamradt Smanioto (Qualidade e Comunicação)\n\n"
+    "Squad de Hardware\n"
+    "Gustavo dos Santos Arsego\n"
+    "Fernando Myskiw de Paula\n"
+    "Marcio Yuzo Furuta\n"
+    "July Sthefanie de Oliveira Matos Furuta\n"
+    "Felipe Dziubate\n\n"
+    "Squad de Software\n"
+    "Fábio Henrique de Oliveira Lima\n"
+    "Tayara Fernanda Sanches Gouveia Dias\n"
+    "João Victor Silva\n"
+    "Edenilson de Almeida\n"
+    "Roseli Ferreira Pancheski\n\n"
+    "Squad de Qualidade - QA\n"
+    "Alexandre Kamradt Smanioto\n"
+    "Raissa Fernanda Melo Kuyava\n"
+    "Arlisson de Souza Alves\n\n"
+    "Total: 13 alunos. Tayara e Alexandre acumulam a gerência com o trabalho nos próprios "
+    "squads.\n"
+    "Versão: vs.1.0.1"
 )
 COR_RODAPE = "#181818"
 TAMANHO_ICONE = 14  # px dos ícones desenhados (coração, café, engrenagem)
@@ -357,6 +385,49 @@ class SistemaRaioX:
         tk.Label(centro, image=self._icones_rodape[0], bg=COR_RODAPE).pack(side=tk.LEFT)
         tk.Label(centro, text=" e ", **estilo).pack(side=tk.LEFT)
         tk.Label(centro, image=self._icones_rodape[1], bg=COR_RODAPE).pack(side=tk.LEFT)
+        self.btn_creditos = tk.Button(
+            centro,
+            text=" | Créditos",
+            command=self.mostrar_creditos,
+            **estilo,
+            bd=0,
+            relief=tk.FLAT,
+            overrelief=tk.FLAT,
+            highlightthickness=0,
+            cursor="hand2",
+            activebackground=COR_RODAPE,
+            activeforeground="white",
+        )
+        self.btn_creditos.pack(side=tk.LEFT)
+
+    def mostrar_creditos(self):
+        """Mostra os créditos dos alunos e a composição dos squads."""
+        dialogo = tk.Toplevel(self.root)
+        dialogo.title("Créditos de desenvolvimento")
+        dialogo.transient(self.root)
+        dialogo.resizable(False, False)
+        dialogo.geometry("560x500")
+
+        self.texto_creditos = ScrolledText(
+            dialogo,
+            wrap=tk.WORD,
+            width=62,
+            height=24,
+            font=("Arial", 9),
+            padx=14,
+            pady=12,
+            borderwidth=0,
+        )
+        self.texto_creditos.insert("1.0", TEXTO_CREDITOS)
+        self.texto_creditos.configure(state=tk.DISABLED)
+        self.texto_creditos.pack(fill=tk.BOTH, expand=True)
+
+        tk.Button(dialogo, text="Fechar", command=dialogo.destroy).pack(
+            side=tk.RIGHT, padx=14, pady=(0, 12)
+        )
+        dialogo.grab_set()
+        dialogo.focus_set()
+        return dialogo
 
     def criar_barra_acoes(self, painel):
         """Barra sob o vídeo: mensagens de status, botões do exame e configurações."""

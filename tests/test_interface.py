@@ -335,6 +335,40 @@ def test_rodape_com_os_creditos_e_os_icones(janela):
     assert "Turma 202600145" in app.TEXTO_RODAPE
     assert len(janela.sistema._icones_rodape) == 2  # coração e café
     assert all(i.width() == app.TAMANHO_ICONE for i in janela.sistema._icones_rodape)
+    assert str(janela.sistema.btn_creditos.cget("relief")) == "flat"
+    assert janela.sistema.btn_creditos.cget("highlightthickness") == 0
+
+
+def test_botao_creditos_exibe_composicao_dos_squads(janela):
+    janela.sistema.btn_creditos.invoke()
+    texto = janela.sistema.texto_creditos
+    dialogo = texto.winfo_toplevel()
+    conteudo = texto.get("1.0", "end-1c")
+
+    try:
+        assert texto.cget("font") == "Arial 9"
+        assert "Pedro Manoel Rosa Domingues Santos" in conteudo
+        assert "Instrutor e coordenador do curso de Técnico em Informática" in conteudo
+        assert "Tayara Fernanda Sanches Gouveia Dias (Planejamento e Integração)" in conteudo
+        assert "Alexandre Kamradt Smanioto (Qualidade e Comunicação)" in conteudo
+        assert "Gustavo dos Santos Arsego" in conteudo
+        assert "Fernando Myskiw de Paula" in conteudo
+        assert "Marcio Yuzo Furuta" in conteudo
+        assert "July Sthefanie de Oliveira Matos Furuta" in conteudo
+        assert "Felipe Dziubate" in conteudo
+        assert "Fábio Henrique de Oliveira Lima" in conteudo
+        assert "João Victor Silva" in conteudo
+        assert "Edenilson de Almeida" in conteudo
+        assert "Roseli Ferreira Pancheski" in conteudo
+        assert "Raissa Fernanda Melo Kuyava" in conteudo
+        assert "Arlisson de Souza Alves" in conteudo
+        assert "Squad de Hardware (5)" not in conteudo
+        assert "Squad de Software (5)" not in conteudo
+        assert "Squad de Qualidade - QA (3)" not in conteudo
+        assert "Total: 13 alunos" in conteudo
+        assert "Versão: vs.1.0.1" in conteudo
+    finally:
+        dialogo.destroy()
 
 
 def test_avisa_quando_a_camera_para_de_enviar_imagem(janela, monkeypatch):

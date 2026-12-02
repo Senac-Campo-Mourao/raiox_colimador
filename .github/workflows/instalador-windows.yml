@@ -1,4 +1,4 @@
-# Gera o instalador do Windows. Roda ao publicar uma tag v* (ex.: v1.0.0), que também cria
+# Gera o instalador do Windows. Roda ao publicar uma tag v* (ex.: v1.0.1), que também cria
 # a Release com o instalador, ou manualmente pela aba Actions. Veja context/instalador.md.
 name: Instalador Windows
 

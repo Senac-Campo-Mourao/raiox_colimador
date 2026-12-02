@@ -41,11 +41,11 @@ Para gerar num Windows local (com o uv e o Inno Setup 6 instalados):
 uv venv --python 3.14 --python-preference only-managed .venv
 uv pip install --python .venv -r requirements-build.txt
 .venv\Scripts\pyinstaller instalador\raiox.spec --noconfirm --distpath dist --workpath build
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=1.0.0 instalador\raiox.iss
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=1.0.1 instalador\raiox.iss
 ```
 
 ## Limitações
 
 - **Sem assinatura digital:** na primeira execução do instalador, o Windows SmartScreen mostra "O Windows protegeu o computador". É preciso clicar em **Mais informações → Executar assim mesmo**. Tirar o aviso exige um certificado de assinatura de código (pago).
 - **Ícone do executável:** a janela usa o logotipo como ícone, mas o `RaioX.exe` e o atalho usam o ícone padrão do PyInstaller. Para trocar, adicione um `.ico` e o parâmetro `icon=` no `EXE` do `raiox.spec`.
-- **Validação:** o pacote foi testado só no Linux (o diagnóstico e a abertura da janela funcionaram). O primeiro teste em Windows real (instalar, digitar a chave, abrir a câmera, gerar um RX) ainda está pendente.
+- **Validação:** o executável foi testado só no Linux (o diagnóstico e a abertura da janela funcionaram). No Windows 10 do laboratório, o programa rodou pelo código-fonte em 30/11/2026: câmera pelo Media Foundation, chave digitada na janela e RX gerado. O instalador ainda não foi gerado nem testado no Windows (veja "Próximos passos" em [plano_refatoracao.md](plano_refatoracao.md)).

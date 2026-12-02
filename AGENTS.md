@@ -73,6 +73,7 @@ O instalador do Windows é gerado pelo GitHub Actions ao publicar uma tag `v*`; 
 ## Cuidados
 
 - Não exponha nem registre em log o conteúdo de `gemini_key.txt`.
+- Câmera no Windows: mantenha o Media Foundation antes do DirectShow e não volte a pedir resolução ou MJPG por padrão. O DirectShow trava a webcam do laboratório (veja "Limitações conhecidas" em [`context/fluxograma.md`](context/fluxograma.md)). Não use `--testar-camera` como teste automatizado: ele abre a câmera real.
 - Nome e data de nascimento do paciente servem só para nomear e organizar os arquivos salvos. Nunca os use no processamento nem os envie ao Gemini.
 - Não apague nem sobrescreva arquivos em `exames/`: são resultados de exames.
 - Rode `pytest` e `ruff check .` antes de concluir qualquer mudança. Testes novos não podem usar câmera, rede nem a chave real: use os falsos de `tests/conftest.py`.
