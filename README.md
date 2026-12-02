@@ -115,12 +115,14 @@ O nome e a data de nascimento do paciente servem só para organizar esses arquiv
 Projeto Simulador de Raio-X — **Senac PR, Unidade de Campo Mourão**.
 
 - **Instrutor e coordenador do curso de Técnico em Informática:** Pedro Manoel Rosa Domingues Santos.
-- **Gerentes de projeto:** Tayara (Planejamento e Integração) e Alexandre (Qualidade e Comunicação).
-- **Hardware (5):** Gustavo, Fernando, Marcio, Jully e Felipe.
-- **Software (5):** Fabio, Tayara, João, Edenilson e Roseli.
-- **Qualidade — QA (3):** Alexandre, Raissa e Arlison.
+- **Gerentes de projeto:**
+  - Tayara Fernanda Sanches Gouveia Dias (Planejamento e Integração).
+  - Alexandre Kamradt Smanioto (Qualidade e Comunicação).
+- **Squad de Hardware (5):** Gustavo dos Santos Arsego, Fernando Myskiw de Paula, Marcio Yuzo Furuta, July Sthefanie de Oliveira Matos Furuta e Felipe Dziubate.
+- **Squad de Software (5):** Fábio Henrique de Oliveira Lima, Tayara Fernanda Sanches Gouveia Dias, João Victor Silva, Edenilson de Almeida e Roseli Ferreira Pancheski.
+- **Squad de Qualidade — QA (3):** Alexandre Kamradt Smanioto, Raissa Fernanda Melo Kuyava e Arlisson de Souza Alves.
 
-São 13 alunos. Tayara integra o squad de Software e Alexandre integra o squad de QA; ambos acumulam essas funções com a gerência de projeto. Os créditos também estão disponíveis no rodapé do programa.
+São 13 alunos. Tayara integra o squad de Software e Alexandre integra o squad de QA; ambos acumulam essas funções com a gerência de projeto. Os créditos também estão disponíveis no rodapé do programa, com a versão **vs.1.0.1**.
 
 ## Licença
 

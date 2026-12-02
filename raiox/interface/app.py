@@ -37,15 +37,27 @@ TEXTO_CREDITOS = (
     "Instrutor e coordenador do curso de Técnico em Informática\n"
     "Pedro Manoel Rosa Domingues Santos\n\n"
     "Gerentes de projeto\n"
-    "Planejamento e Integração: Tayara (Software)\n"
-    "Qualidade e Comunicação: Alexandre (QA)\n\n"
-    "Hardware (5)\n"
-    "Gustavo, Fernando, Marcio, Jully e Felipe\n\n"
-    "Software (5)\n"
-    "Fabio, Tayara, João, Edenilson e Roseli\n\n"
-    "Qualidade - QA (3)\n"
-    "Alexandre, Raissa e Arlison\n\n"
-    "Total: 13 alunos. Tayara e Alexandre acumulam a gerência com o trabalho nos próprios squads."
+    "Tayara Fernanda Sanches Gouveia Dias (Planejamento e Integração)\n"
+    "Alexandre Kamradt Smanioto (Qualidade e Comunicação)\n\n"
+    "Squad de Hardware (5)\n"
+    "Gustavo dos Santos Arsego\n"
+    "Fernando Myskiw de Paula\n"
+    "Marcio Yuzo Furuta\n"
+    "July Sthefanie de Oliveira Matos Furuta\n"
+    "Felipe Dziubate\n\n"
+    "Squad de Software (5)\n"
+    "Fábio Henrique de Oliveira Lima\n"
+    "Tayara Fernanda Sanches Gouveia Dias\n"
+    "João Victor Silva\n"
+    "Edenilson de Almeida\n"
+    "Roseli Ferreira Pancheski\n\n"
+    "Squad de Qualidade - QA (3)\n"
+    "Alexandre Kamradt Smanioto\n"
+    "Raissa Fernanda Melo Kuyava\n"
+    "Arlisson de Souza Alves\n\n"
+    "Total: 13 alunos. Tayara e Alexandre acumulam a gerência com o trabalho nos próprios "
+    "squads.\n"
+    "Versão: vs.1.0.1"
 )
 COR_RODAPE = "#181818"
 TAMANHO_ICONE = 14  # px dos ícones desenhados (coração, café, engrenagem)
@@ -378,6 +390,9 @@ class SistemaRaioX:
             command=self.mostrar_creditos,
             **estilo,
             bd=0,
+            relief=tk.FLAT,
+            overrelief=tk.FLAT,
+            highlightthickness=0,
             cursor="hand2",
             activebackground=COR_RODAPE,
             activeforeground="white",

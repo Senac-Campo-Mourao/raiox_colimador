@@ -183,14 +183,13 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
 
 ## Fase 4: Validação e documentação
 
-### [ ] T4.1 Validação final
+### [x] T4.1 Validação final
 - **Parte automática concluída:** `pytest` (197 testes em 30/11/2026), `ruff check .` e `ruff format --check .` passam.
 - **`--testar` real concluído (30/11/2026):** chave e modelos funcionam, depois da troca de modelos (veja "Depois da refatoração") e da ativação do faturamento.
 - **Teste manual no Windows 10 do laboratório (30/11/2026), pelo código-fonte:** a câmera abre pelo Media Foundation, a captura com fratura gerou o RX e o laudo (`exames\paciente\2026-11-30\RX_paciente_INC3_FRATURA_221350_*`).
-- **Pendente (usuário):** capturar **sem** fratura e com o nome preenchido; conferir o laudo e os nomes dos arquivos; conferir se o marcador R/L do RX corresponde ao lado real do paciente.
+- **Validação final no Windows concluída em 02/12/2026**, conforme informado pelo usuário.
 - `pytest` e `ruff check` passam.
 - `python raiox_colimador.py --testar` funciona.
-- **Teste manual (usuário):** abrir com a câmera, capturar com e sem fratura, conferir o RX, o laudo e os nomes dos arquivos em `exames/`.
 
 ### [x] T4.2 Atualizar o contexto
 - Atualizar [fluxograma.md](fluxograma.md) com os novos módulos.
@@ -210,11 +209,10 @@ Mudanças de funcionalidade feitas depois da Fase 3, a pedido do usuário:
 
 ## Próximos passos
 
-1. Terminar a T4.1 (itens pendentes acima) e marcá-la como concluída.
-2. Gerar o instalador: `git tag v1.0.0 && git push origin v1.0.0` (o repositório é público, então a Release também será). Se o workflow falhar ao criar a Release, liberar **Settings → Actions → General → Workflow permissions → Read and write**.
-3. Instalar no Windows do laboratório e repetir o teste manual com o programa instalado (chave em `%APPDATA%\RaioX`, exames em `Documentos\RaioX\exames`).
-4. Fazer o merge de `refatoracao` em `main` (hoje o `main` não tem nada do pacote `raiox/`).
-5. Opcional: ícone `.ico` do executável a partir do logotipo.
+1. Gerar o instalador: `git tag v1.0.0 && git push origin v1.0.0` (o repositório é público, então a Release também será). Se o workflow falhar ao criar a Release, liberar **Settings → Actions → General → Workflow permissions → Read and write**.
+2. Instalar no Windows do laboratório e repetir o teste manual com o programa instalado (chave em `%APPDATA%\RaioX`, exames em `Documentos\RaioX\exames`).
+3. Fazer o merge de `refatoracao` em `main` (hoje o `main` não tem nada do pacote `raiox/`).
+4. Opcional: ícone `.ico` do executável a partir do logotipo.
 
 ## Fora do escopo
 
