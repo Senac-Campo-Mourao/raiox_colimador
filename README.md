@@ -118,9 +118,9 @@ Projeto Simulador de Raio-X — **Senac PR, Unidade de Campo Mourão**.
 - **Gerentes de projeto:**
   - Tayara Fernanda Sanches Gouveia Dias (Planejamento e Integração).
   - Alexandre Kamradt Smanioto (Qualidade e Comunicação).
-- **Squad de Hardware (5):** Gustavo dos Santos Arsego, Fernando Myskiw de Paula, Marcio Yuzo Furuta, July Sthefanie de Oliveira Matos Furuta e Felipe Dziubate.
-- **Squad de Software (5):** Fábio Henrique de Oliveira Lima, Tayara Fernanda Sanches Gouveia Dias, João Victor Silva, Edenilson de Almeida e Roseli Ferreira Pancheski.
-- **Squad de Qualidade — QA (3):** Alexandre Kamradt Smanioto, Raissa Fernanda Melo Kuyava e Arlisson de Souza Alves.
+- **Squad de Hardware:** Gustavo dos Santos Arsego, Fernando Myskiw de Paula, Marcio Yuzo Furuta, July Sthefanie de Oliveira Matos Furuta e Felipe Dziubate.
+- **Squad de Software:** Fábio Henrique de Oliveira Lima, Tayara Fernanda Sanches Gouveia Dias, João Victor Silva, Edenilson de Almeida e Roseli Ferreira Pancheski.
+- **Squad de Qualidade — QA:** Alexandre Kamradt Smanioto, Raissa Fernanda Melo Kuyava e Arlisson de Souza Alves.
 
 São 13 alunos. Tayara integra o squad de Software e Alexandre integra o squad de QA; ambos acumulam essas funções com a gerência de projeto. Os créditos também estão disponíveis no rodapé do programa, com a versão **vs.1.0.1**.
 

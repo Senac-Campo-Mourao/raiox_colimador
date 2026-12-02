@@ -7,6 +7,7 @@ import tkinter as tk
 from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox, simpledialog
+from tkinter.scrolledtext import ScrolledText
 
 import cv2
 from PIL import Image, ImageTk
@@ -39,19 +40,19 @@ TEXTO_CREDITOS = (
     "Gerentes de projeto\n"
     "Tayara Fernanda Sanches Gouveia Dias (Planejamento e Integração)\n"
     "Alexandre Kamradt Smanioto (Qualidade e Comunicação)\n\n"
-    "Squad de Hardware (5)\n"
+    "Squad de Hardware\n"
     "Gustavo dos Santos Arsego\n"
     "Fernando Myskiw de Paula\n"
     "Marcio Yuzo Furuta\n"
     "July Sthefanie de Oliveira Matos Furuta\n"
     "Felipe Dziubate\n\n"
-    "Squad de Software (5)\n"
+    "Squad de Software\n"
     "Fábio Henrique de Oliveira Lima\n"
     "Tayara Fernanda Sanches Gouveia Dias\n"
     "João Victor Silva\n"
     "Edenilson de Almeida\n"
     "Roseli Ferreira Pancheski\n\n"
-    "Squad de Qualidade - QA (3)\n"
+    "Squad de Qualidade - QA\n"
     "Alexandre Kamradt Smanioto\n"
     "Raissa Fernanda Melo Kuyava\n"
     "Arlisson de Souza Alves\n\n"
@@ -401,7 +402,32 @@ class SistemaRaioX:
 
     def mostrar_creditos(self):
         """Mostra os créditos dos alunos e a composição dos squads."""
-        messagebox.showinfo("Créditos de desenvolvimento", TEXTO_CREDITOS)
+        dialogo = tk.Toplevel(self.root)
+        dialogo.title("Créditos de desenvolvimento")
+        dialogo.transient(self.root)
+        dialogo.resizable(False, False)
+        dialogo.geometry("560x500")
+
+        self.texto_creditos = ScrolledText(
+            dialogo,
+            wrap=tk.WORD,
+            width=62,
+            height=24,
+            font=("Arial", 9),
+            padx=14,
+            pady=12,
+            borderwidth=0,
+        )
+        self.texto_creditos.insert("1.0", TEXTO_CREDITOS)
+        self.texto_creditos.configure(state=tk.DISABLED)
+        self.texto_creditos.pack(fill=tk.BOTH, expand=True)
+
+        tk.Button(dialogo, text="Fechar", command=dialogo.destroy).pack(
+            side=tk.RIGHT, padx=14, pady=(0, 12)
+        )
+        dialogo.grab_set()
+        dialogo.focus_set()
+        return dialogo
 
     def criar_barra_acoes(self, painel):
         """Barra sob o vídeo: mensagens de status, botões do exame e configurações."""
