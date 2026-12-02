@@ -37,13 +37,33 @@ Os exames ficam em `Documentos\RaioX\exames`. O passo a passo completo de instal
 - [uv](https://docs.astral.sh/uv/) (ele instala o Python 3.14 com `tkinter`)
 - Chave da API do Google Gemini
 
-### Instalação
+### Instalação no Linux
 
 ```bash
 uv venv --python 3.14 --python-preference only-managed .venv
 uv pip install -r requirements.txt        # ou requirements-dev.txt para desenvolver
 source .venv/bin/activate
 ```
+
+### Instalação no Windows (PowerShell)
+
+Instale o [Git para Windows](https://git-scm.com/download/win) e o uv (só na primeira vez; depois feche e abra o PowerShell):
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+Baixe o projeto e crie o ambiente:
+
+```powershell
+git clone -b refatoracao https://github.com/Senac-Campo-Mourao/raiox_colimador.git
+cd raiox_colimador
+uv venv --python 3.14 --python-preference only-managed .venv
+uv pip install -r requirements.txt
+.venv\Scripts\activate
+```
+
+Se o `activate` der erro de permissão, rode antes `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Para atualizar depois, rode `git pull` na pasta do projeto. Não edite arquivos do projeto nessa máquina, para o `git pull` não dar conflito.
 
 Configure a chave do Gemini de uma das formas abaixo:
 
@@ -60,7 +80,11 @@ python raiox_colimador.py --testar   # testa a biblioteca, a chave e os modelos,
 python raiox_colimador.py --testar-camera   # mostra cada tentativa de abrir a câmera
 ```
 
-Se o programa abrir a câmera errada, clique no botão discreto **⚙ Câmera**, embaixo da imagem, e escolha a câmera certa; a escolha fica guardada. Os limiares de detecção do campo de luz, de brilho e de nitidez ficam em [`raiox/config.py`](raiox/config.py).
+Pelo código-fonte, a chave fica em `gemini_key.txt` e os exames em `exames/`, na pasta do projeto. Sem a chave, a janela pede para digitá-la na primeira abertura.
+
+Se o programa abrir a câmera errada, clique no botão discreto **⚙ Câmera**, embaixo da imagem, e escolha a câmera certa; a escolha fica guardada.
+
+Se aparecer "Câmera não encontrada" no Windows com a webcam funcionando no aplicativo Câmera do Windows, outro processo está segurando a câmera. Feche o aplicativo Câmera e o simulador, rode `taskkill /F /IM python.exe` (ou desconecte e reconecte a webcam) e abra o programa de novo. Confira também **Configurações → Privacidade → Câmera → Permitir que aplicativos da área de trabalho acessem sua câmera**. Os limiares de detecção do campo de luz, de brilho e de nitidez ficam em [`raiox/config.py`](raiox/config.py).
 
 ## Arquivos gerados
 
@@ -86,6 +110,22 @@ O nome e a data de nascimento do paciente servem só para organizar esses arquiv
 | `tests/` | Testes automatizados |
 | `context/` | Documentação técnica do projeto |
 
+## Créditos de desenvolvimento
+
+Projeto Simulador de Raio-X — **Senac PR, Unidade de Campo Mourão**.
+
+- **Instrutor e coordenador do curso de Técnico em Informática:** Pedro Manoel Rosa Domingues Santos.
+- **Gerentes de projeto:** Tayara (Planejamento e Integração) e Alexandre (Qualidade e Comunicação).
+- **Hardware (5):** Gustavo, Fernando, Marcio, Jully e Felipe.
+- **Software (5):** Fabio, Tayara, João, Edenilson e Roseli.
+- **Qualidade — QA (3):** Alexandre, Raissa e Arlison.
+
+São 13 alunos. Tayara integra o squad de Software e Alexandre integra o squad de QA; ambos acumulam essas funções com a gerência de projeto. Os créditos também estão disponíveis no rodapé do programa.
+
+## Licença
+
+O código original do programa é distribuído sob a licença [MIT](LICENSE). Ela não concede direitos sobre o logotipo do Senac PR, as fotos de pessoas reais em `tests/dados/fotos/` nem as bibliotecas de terceiros; esses materiais podem ter direitos e licenças próprios.
+
 ## Desenvolvimento
 
 ```bash
@@ -95,30 +135,3 @@ ruff check . && ruff format --check .   # lint e formatação
 ```
 
 As convenções de código estão em [`context/boas_praticas_python.md`](context/boas_praticas_python.md) e em [`AGENTS.md`](AGENTS.md).
-
-
-# só na primeira vez: instalar o uv
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-# feche e abra o PowerShell de novo
-
-git clone https://github.com/Senac-Campo-Mourao/raiox_colimador.git   # ou: git pull, se já tiver a pasta
-cd raiox_colimador
-git checkout refatoracao
-
-uv venv --python 3.14 --python-preference only-managed .venv
-uv pip install -r requirements.txt
-.venv\Scripts\activate
-
-3. Primeiro o diagnóstico da câmera:
-
-
-python raiox_colimador.py --testar-camera
-Ele mostra cada tentativa, por exemplo Câmera 0 (DirectShow): enviando imagem ou abriu, mas só imagem preta. Me mande essa saída, principalmente se a câmera não aparecer.
-
-4. Depois abra o programa:
-
-
-python raiox_colimador.py
-Ponha a chave do Gemini num arquivo gemini_key.txt dentro da pasta raiox_colimador. Pelo código-fonte, sem esse arquivo, a janela pede a chave e grava exatamente nesse arquivo.
-
-Feche o executável antigo antes de testar. Se ele estiver aberto, ele segura a câmera e o teste falha por isso.

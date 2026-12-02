@@ -21,7 +21,7 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
 | `raiox/gemini/prompts.py` | Textos dos prompts das etapas 1 e 2 |
 | `raiox/gemini/pipeline.py` | Geração da radiografia em duas etapas |
 | `raiox/gemini/diagnostico.py` | `--testar` |
-| `raiox/interface/app.py` | `SistemaRaioX`: janela Tkinter (cabeçalho com logotipo, painel de dados, vídeo com barra de botões, rodapé com créditos); só interface e orquestração |
+| `raiox/interface/app.py` | `SistemaRaioX`: janela Tkinter (cabeçalho com logotipo, painel de dados, vídeo com barra de botões, rodapé com créditos e composição dos squads); só interface e orquestração |
 | `raiox/interface/selecao_camera.py` | Janela de escolha da câmera, com miniaturas (botão ⚙ Câmera) |
 | `raiox/interface/icones.py` | Ícones desenhados com o Pillow (coração e café do rodapé, engrenagem do botão Câmera), porque emojis e ⚙ não aparecem em todas as fontes |
 | `raiox/recursos/` | Imagens do programa (`logo_senac_pr.png`) |

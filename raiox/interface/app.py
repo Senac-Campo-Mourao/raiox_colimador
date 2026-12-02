@@ -32,6 +32,21 @@ MARGEM_AREA = 20  # px livres em volta da imagem na área de vídeo
 TEXTO_RODAPE = (
     "Desenvolvimento por Turma 202600145 - Técnico em Informática - Senac Campo Mourão com"
 )
+TEXTO_CREDITOS = (
+    "Projeto Simulador de Raio-X - Senac PR, Unidade de Campo Mourão\n\n"
+    "Instrutor e coordenador do curso de Técnico em Informática\n"
+    "Pedro Manoel Rosa Domingues Santos\n\n"
+    "Gerentes de projeto\n"
+    "Planejamento e Integração: Tayara (Software)\n"
+    "Qualidade e Comunicação: Alexandre (QA)\n\n"
+    "Hardware (5)\n"
+    "Gustavo, Fernando, Marcio, Jully e Felipe\n\n"
+    "Software (5)\n"
+    "Fabio, Tayara, João, Edenilson e Roseli\n\n"
+    "Qualidade - QA (3)\n"
+    "Alexandre, Raissa e Arlison\n\n"
+    "Total: 13 alunos. Tayara e Alexandre acumulam a gerência com o trabalho nos próprios squads."
+)
 COR_RODAPE = "#181818"
 TAMANHO_ICONE = 14  # px dos ícones desenhados (coração, café, engrenagem)
 
@@ -357,6 +372,21 @@ class SistemaRaioX:
         tk.Label(centro, image=self._icones_rodape[0], bg=COR_RODAPE).pack(side=tk.LEFT)
         tk.Label(centro, text=" e ", **estilo).pack(side=tk.LEFT)
         tk.Label(centro, image=self._icones_rodape[1], bg=COR_RODAPE).pack(side=tk.LEFT)
+        self.btn_creditos = tk.Button(
+            centro,
+            text=" | Créditos",
+            command=self.mostrar_creditos,
+            **estilo,
+            bd=0,
+            cursor="hand2",
+            activebackground=COR_RODAPE,
+            activeforeground="white",
+        )
+        self.btn_creditos.pack(side=tk.LEFT)
+
+    def mostrar_creditos(self):
+        """Mostra os créditos dos alunos e a composição dos squads."""
+        messagebox.showinfo("Créditos de desenvolvimento", TEXTO_CREDITOS)
 
     def criar_barra_acoes(self, painel):
         """Barra sob o vídeo: mensagens de status, botões do exame e configurações."""

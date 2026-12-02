@@ -337,6 +337,21 @@ def test_rodape_com_os_creditos_e_os_icones(janela):
     assert all(i.width() == app.TAMANHO_ICONE for i in janela.sistema._icones_rodape)
 
 
+def test_botao_creditos_exibe_composicao_dos_squads(janela):
+    janela.sistema.btn_creditos.invoke()
+
+    tipo, titulo, texto = janela.dialogos[-1]
+    assert (tipo, titulo) == ("showinfo", "Créditos de desenvolvimento")
+    assert "Pedro Manoel Rosa Domingues Santos" in texto
+    assert "Instrutor e coordenador do curso de Técnico em Informática" in texto
+    assert "Planejamento e Integração: Tayara (Software)" in texto
+    assert "Qualidade e Comunicação: Alexandre (QA)" in texto
+    assert "Gustavo, Fernando, Marcio, Jully e Felipe" in texto
+    assert "Fabio, Tayara, João, Edenilson e Roseli" in texto
+    assert "Alexandre, Raissa e Arlison" in texto
+    assert "Total: 13 alunos" in texto
+
+
 def test_avisa_quando_a_camera_para_de_enviar_imagem(janela, monkeypatch):
     monkeypatch.setattr(config, "CAMERA_FALHAS_AVISO", 3)
     janela.camera.read = lambda: (False, None)

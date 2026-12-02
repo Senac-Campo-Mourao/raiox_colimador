@@ -184,8 +184,10 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
 ## Fase 4: Validação e documentação
 
 ### [ ] T4.1 Validação final
-- **Parte automática concluída:** `pytest` (131 testes), `ruff check .` e `ruff format --check .` passam; o ponto de entrada e o `--testar` foram testados com o Gemini simulado.
-- **Pendente (usuário):** rodar o `--testar` real e o teste manual com a câmera, abaixo.
+- **Parte automática concluída:** `pytest` (197 testes em 30/11/2026), `ruff check .` e `ruff format --check .` passam.
+- **`--testar` real concluído (30/11/2026):** chave e modelos funcionam, depois da troca de modelos (veja "Depois da refatoração") e da ativação do faturamento.
+- **Teste manual no Windows 10 do laboratório (30/11/2026), pelo código-fonte:** a câmera abre pelo Media Foundation, a captura com fratura gerou o RX e o laudo (`exames\paciente\2026-11-30\RX_paciente_INC3_FRATURA_221350_*`).
+- **Pendente (usuário):** capturar **sem** fratura e com o nome preenchido; conferir o laudo e os nomes dos arquivos; conferir se o marcador R/L do RX corresponde ao lado real do paciente.
 - `pytest` e `ruff check` passam.
 - `python raiox_colimador.py --testar` funciona.
 - **Teste manual (usuário):** abrir com a câmera, capturar com e sem fratura, conferir o RX, o laudo e os nomes dos arquivos em `exames/`.
@@ -196,6 +198,23 @@ Em cada tarefa, o código é **recortado e colado**, só com os imports ajustado
 - Remover de [boas_praticas_python.md](boas_praticas_python.md) as divergências que deixaram de existir.
 
 ---
+
+## Depois da refatoração (feito em 30/11/2026)
+
+Mudanças de funcionalidade feitas depois da Fase 3, a pedido do usuário:
+
+- **Modelos Gemini:** chaves novas não podem mais usar o `gemini-2.5-flash`. Agora `MODELOS_VISAO = ["gemini-3.8-flash", "gemini-3.5-flash"]` e `MODELOS_IMAGEM = ["gemini-3.1-flash-image", "gemini-3-pro-image"]`. A geração de imagem exige faturamento ativo (no plano gratuito, a cota é zero).
+- **Instalador do Windows:** PyInstaller + Inno Setup, gerado pelo GitHub Actions ao publicar uma tag `v*`. Pastas do programa instalado, chave digitada na primeira abertura, log em arquivo. Veja [instalador.md](instalador.md) e o guia do usuário em [`instalador/README.md`](../instalador/README.md).
+- **Interface:** cabeçalho com o logotipo do Senac PR, botões sob o vídeo (cabe em 1366x768), janela maximizada, imagens ajustadas ao espaço livre, rodapé com os créditos da turma, ícones desenhados (`interface/icones.py`).
+- **Câmera:** botão ⚙ Câmera com miniaturas para escolher a webcam (guardada em `preferencias.json`); Media Foundation antes do DirectShow, que trava no Windows 10 do laboratório; sem pedir resolução nem MJPG; espera de até 3 s; aviso quando a câmera para; `--testar-camera` com cada tentativa num processo separado. Veja "Limitações conhecidas" em [fluxograma.md](fluxograma.md).
+
+## Próximos passos
+
+1. Terminar a T4.1 (itens pendentes acima) e marcá-la como concluída.
+2. Gerar o instalador: `git tag v1.0.0 && git push origin v1.0.0` (o repositório é público, então a Release também será). Se o workflow falhar ao criar a Release, liberar **Settings → Actions → General → Workflow permissions → Read and write**.
+3. Instalar no Windows do laboratório e repetir o teste manual com o programa instalado (chave em `%APPDATA%\RaioX`, exames em `Documentos\RaioX\exames`).
+4. Fazer o merge de `refatoracao` em `main` (hoje o `main` não tem nada do pacote `raiox/`).
+5. Opcional: ícone `.ico` do executável a partir do logotipo.
 
 ## Fora do escopo
 
