@@ -41,7 +41,7 @@ Para gerar num Windows local (com o uv e o Inno Setup 6 instalados):
 uv venv --python 3.14 --python-preference only-managed .venv
 uv pip install --python .venv -r requirements-build.txt
 .venv\Scripts\pyinstaller instalador\raiox.spec --noconfirm --distpath dist --workpath build
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=1.0.0 instalador\raiox.iss
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=1.0.1 instalador\raiox.iss
 ```
 
 ## Limitações

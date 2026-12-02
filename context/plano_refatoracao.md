@@ -209,7 +209,7 @@ Mudanças de funcionalidade feitas depois da Fase 3, a pedido do usuário:
 
 ## Próximos passos
 
-1. Gerar o instalador: `git tag v1.0.0 && git push origin v1.0.0` (o repositório é público, então a Release também será). Se o workflow falhar ao criar a Release, liberar **Settings → Actions → General → Workflow permissions → Read and write**.
+1. Gerar o instalador: `git tag v1.0.1 && git push origin v1.0.1` (o repositório é público, então a Release também será). Se o workflow falhar ao criar a Release, liberar **Settings → Actions → General → Workflow permissions → Read and write**.
 2. Instalar no Windows do laboratório e repetir o teste manual com o programa instalado (chave em `%APPDATA%\RaioX`, exames em `Documentos\RaioX\exames`).
 3. Fazer o merge de `refatoracao` em `main` (hoje o `main` não tem nada do pacote `raiox/`).
 4. Opcional: ícone `.ico` do executável a partir do logotipo.

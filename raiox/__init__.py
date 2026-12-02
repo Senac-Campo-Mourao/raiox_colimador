@@ -2,7 +2,7 @@
 
 import os
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 # No Windows, o Media Foundation do OpenCV pode levar dezenas de segundos para abrir a câmera
 # por causa das transformações por hardware. Precisa ser definido antes de importar o cv2.

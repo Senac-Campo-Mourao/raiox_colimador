@@ -1,9 +1,9 @@
 ; Script do Inno Setup: gera dist\Instalar_RaioX_<versão>.exe a partir de dist\RaioX\.
-; Uso (no Windows, depois do PyInstaller): iscc /DAppVersion=1.0.0 instalador\raiox.iss
+; Uso (no Windows, depois do PyInstaller): iscc /DAppVersion=1.0.1 instalador\raiox.iss
 ; Veja context/instalador.md.
 
 #ifndef AppVersion
-  #define AppVersion "0.0.0"
+  #define AppVersion "1.0.1"
 #endif
 #define AppName "Simulador de Raio-X"
 #define AppExe "RaioX.exe"
