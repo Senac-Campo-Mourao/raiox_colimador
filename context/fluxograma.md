@@ -16,6 +16,7 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
 | `raiox/camera.py` | Abertura da câmera, busca das câmeras disponíveis e câmera preferida, sem Tkinter |
 | `raiox/colimacao.py` | Detecção, suavização e recorte do campo de luz |
 | `raiox/imagem.py` | Verificação, ajuste e preparação do recorte da foto |
+| `raiox/log_ao_vivo.py` | `MemoriaLog`: handler que guarda as últimas linhas do log para a tela de log ao vivo |
 | `raiox/armazenamento.py` | Caminhos dos arquivos do exame, texto do laudo, abrir pasta |
 | `raiox/gemini/cliente.py` | Chave, cliente, troca de modelo e leitura das respostas |
 | `raiox/gemini/prompts.py` | Textos dos prompts das etapas 1 e 2 |
@@ -23,6 +24,7 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
 | `raiox/gemini/diagnostico.py` | `--testar` |
 | `raiox/interface/app.py` | `SistemaRaioX`: janela Tkinter (cabeçalho com logotipo, painel de dados, vídeo com barra de botões, rodapé com créditos e composição dos squads); só interface e orquestração |
 | `raiox/interface/selecao_camera.py` | Janela de escolha da câmera, com miniaturas (botão ⚙ Câmera) |
+| `raiox/interface/janela_log.py` | Janela do log ao vivo (botão discreto "log" no rodapé ou Ctrl+Shift+L) |
 | `raiox/interface/icones.py` | Ícones desenhados com o Pillow (coração e café do rodapé, engrenagem do botão Câmera), porque emojis e ⚙ não aparecem em todas as fontes |
 | `raiox/recursos/` | Imagens do programa (`logo_senac_pr.png`) |
 
@@ -94,6 +96,9 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
                          └──────────────┬──────────────┘          configurado)
                                         │ sim → thread em 2º plano
                                         │ (app.gerar_em_segundo_plano)
+                                        │ app.mostrar_carregando(): painel
+                                        │ "Gerando radiografia..." sobre o
+                                        │ recorte, com etapa, barra e tempo
              ┌──────────────────────────▼──────────────────────────┐
              │ pipeline.gerar_radiografia_simulada()               │
              │                                                     │
@@ -144,11 +149,15 @@ Cada captura grava em `<PASTA_BASE>/<nome_paciente>/<AAAA-MM-DD>/` (`armazenamen
 
 - A interface Tkinter roda na thread principal.
 - A chamada ao Gemini roda em uma thread `daemon`. Ela não toca na interface: devolve o resultado por `queue.Queue` (`fila_resultado`), que a thread principal consome com `root.after(300, ...)`.
-- `self.processando` impede uma segunda captura enquanto a geração está em andamento.
+- A fila leva dois tipos de mensagem: `("etapa", texto)`, enviada pelo `ao_progresso` de `pipeline.gerar_radiografia_simulada` no início de cada etapa e a cada troca para um modelo reserva, e `("fim", ok, mensagem, arq_rx, arq_laudo)` no final.
+- Tela de carregamento: `app.mostrar_carregando()` coloca um painel sobre o recorte congelado, com a etapa atual (`pipeline.ETAPA_ANALISE`, `pipeline.ETAPA_IMAGEM`), uma barra indeterminada e o tempo decorrido (`app.atualizar_cronometro`, a cada 1 s). Depois de `config.AVISO_DEMORA_S` (60 s), avisa que está demorando mais que o normal. O painel some quando chega o `"fim"` (`app.ocultar_carregando`), com sucesso ou erro. O tempo total vai para o log e para a barra de status.
+- `self.processando` impede uma segunda captura (e a troca de câmera) enquanto a geração está em andamento.
 
 ## Logging
 
 `main()` configura o `logging` (nível INFO, saída no terminal; no programa instalado, também em `%APPDATA%\RaioX\raiox.log`, com rotação). Erros não tratados em callbacks do Tkinter vão para o log e aparecem num aviso (`erro_na_interface`). Ficam registrados: falhas de cada modelo Gemini (WARNING), a análise da etapa 1 e o caminho do RX salvo (INFO), erros no laço de vídeo e na geração (ERROR, com traceback). A chave nunca é registrada. O `--testar` continua usando `print`, porque a saída dele é o próprio relatório.
+
+**Log ao vivo:** `configurar_logging()` também liga `log_ao_vivo.MEMORIA`, que guarda as últimas `config.LINHAS_LOG_TELA` linhas de qualquer thread. A janela `janela_log.JanelaLog` busca as linhas novas a cada `config.INTERVALO_LOG_MS`, na thread principal, colorindo avisos (amarelo) e erros (vermelho). Por padrão, mostra só erros e avisos (`config.NIVEL_LOG_TELA`) e conta quantos chegaram. A caixa "Mostrar tudo" inclui as mensagens informativas, inclusive as que chegaram antes de ser marcada, porque a janela guarda todas as linhas recebidas. Ela rola sozinha só se o usuário já estiver no fim. Também tem os botões "Copiar tudo" e "Abrir pasta do log"; o segundo funciona só no programa instalado, onde existe o `raiox.log`. A janela abre por um botão "log" quase invisível no canto direito do rodapé (acende ao passar o mouse) ou pelo atalho Ctrl+Shift+L. É discreto de propósito: o log é para o professor, não para o aluno. Já existindo, a janela é trazida para a frente em vez de abrir outra.
 
 ## Dados do paciente
 

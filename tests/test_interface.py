@@ -1,5 +1,6 @@
 """Testes de ponta a ponta da janela principal, com câmera e Gemini falsos."""
 
+import threading
 import time
 import tkinter as tk
 from datetime import datetime
@@ -114,7 +115,7 @@ def test_captura_sem_gemini_salva_so_o_recorte(janela, monkeypatch):
 
 
 def test_captura_com_gemini_gera_rx_e_laudo(janela, monkeypatch):
-    def gerar_falso(caminho_foto, caminho_saida, com_fratura=False, mime_type="image/png"):
+    def gerar_falso(caminho_foto, caminho_saida, com_fratura=False, **_kwargs):
         with open(caminho_saida, "wb") as arquivo:
             arquivo.write(png_falso())
         return "ANALISE FALSA"
@@ -135,7 +136,87 @@ def test_captura_com_gemini_gera_rx_e_laudo(janela, monkeypatch):
     assert linhas[0] == "FRATURA: SIM"
     assert linhas[1].startswith("Gerado em: ")
     assert linhas[2:] == ["-" * 50, "ANALISE FALSA"]
-    assert janela.sistema.status_processo.get() == "Radiografia gerada."
+    assert janela.sistema.status_processo.get().startswith("Radiografia gerada em 0:")
+
+
+# ----------------------------------------------------------------------
+# Tela de carregamento
+# ----------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("segundos", "texto"), [(0, "0:00"), (7.9, "0:07"), (75, "1:15"), (180, "3:00")]
+)
+def test_formatar_tempo(segundos, texto):
+    assert app.formatar_tempo(segundos) == texto
+
+
+def processar_ate(janela, condicao, limite=5.0):
+    """Processa eventos do Tkinter até a condição valer (ou o limite estourar)."""
+    fim = time.monotonic() + limite
+    while not condicao() and time.monotonic() < fim:
+        janela.root.update()
+    assert condicao()
+
+
+def test_tela_de_carregamento_mostra_a_etapa_e_some_no_fim(janela, monkeypatch):
+    liberar = threading.Event()
+
+    def gerar_lento(caminho_foto, caminho_saida, com_fratura=False, mime_type="", **kwargs):
+        kwargs["ao_progresso"](pipeline.ETAPA_IMAGEM)
+        liberar.wait(5)
+        with open(caminho_saida, "wb") as arquivo:
+            arquivo.write(png_falso())
+        return "ANALISE FALSA"
+
+    monkeypatch.setattr(cliente, "gemini_configurado", lambda: True)
+    monkeypatch.setattr(pipeline, "gerar_radiografia_simulada", gerar_lento)
+    sistema = janela.sistema
+
+    sistema.salvar_exame()
+    assert sistema.painel_carregando.winfo_manager() == "place"
+    assert sistema.var_tempo.get() == "Tempo decorrido: 0:00"
+    processar_ate(janela, lambda: sistema.var_etapa.get() == pipeline.ETAPA_IMAGEM)
+
+    # Enquanto gera, uma nova captura é ignorada
+    assert str(sistema.btn_capturar.cget("state")) == "disabled"
+    sistema.salvar_exame()
+    assert len(arquivos_gerados(config.PASTA_BASE)) == 1  # só o primeiro recorte
+
+    liberar.set()
+    esperar_geracao(janela)
+    assert sistema.painel_carregando.winfo_manager() == ""
+    assert sistema.cronometro_id is None
+    assert len(arquivos_gerados(config.PASTA_BASE)) == 3
+
+
+def test_tela_de_carregamento_some_quando_a_geracao_falha(janela, monkeypatch):
+    def gerar_com_erro(*_args, **_kwargs):
+        raise RuntimeError("Limite de uso")
+
+    monkeypatch.setattr(cliente, "gemini_configurado", lambda: True)
+    monkeypatch.setattr(pipeline, "gerar_radiografia_simulada", gerar_com_erro)
+    janela.sistema.salvar_exame()
+    esperar_geracao(janela)
+    assert janela.sistema.painel_carregando.winfo_manager() == ""
+    assert janela.sistema.cronometro_id is None
+
+
+def test_tela_de_carregamento_avisa_quando_demora(janela, monkeypatch):
+    sistema = janela.sistema
+    sistema.mostrar_carregando()
+    assert sistema.var_demora.get() == ""
+
+    sistema.inicio_geracao -= config.AVISO_DEMORA_S + 5
+    sistema.atualizar_cronometro()
+    assert sistema.var_tempo.get() == "Tempo decorrido: 1:05"
+    assert "demorando mais que o normal" in sistema.var_demora.get()
+    assert "3:00" in sistema.var_demora.get()
+    sistema.ocultar_carregando()
+
+
+def test_sem_gemini_nao_mostra_a_tela_de_carregamento(janela, monkeypatch):
+    monkeypatch.setattr(cliente, "gemini_configurado", lambda: False)
+    janela.sistema.salvar_exame()
+    assert janela.sistema.painel_carregando.winfo_manager() == ""
 
 
 def test_falha_na_geracao_mostra_erro_e_volta_para_a_camera(janela, monkeypatch):
@@ -383,3 +464,146 @@ def test_avisa_quando_a_camera_para_de_enviar_imagem(janela, monkeypatch):
     janela.sistema._ler_e_mostrar()
     assert janela.sistema.status_processo.get() == ""  # a imagem voltou
     assert janela.sistema.falhas_leitura == 0
+
+
+# ----------------------------------------------------------------------
+# Log ao vivo
+# ----------------------------------------------------------------------
+@pytest.fixture
+def memoria_log(monkeypatch):
+    """Troca a memória do log por uma nova, ligada a um logger do teste."""
+    import logging
+
+    from raiox import log_ao_vivo
+
+    memoria = log_ao_vivo.MemoriaLog(max_linhas=100)
+    memoria.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    monkeypatch.setattr(log_ao_vivo, "MEMORIA", memoria)
+    registro = logging.getLogger("teste.janela_log")
+    registro.setLevel(logging.INFO)
+    registro.propagate = False
+    registro.addHandler(memoria)
+    yield registro
+    registro.removeHandler(memoria)
+
+
+def test_botao_de_log_e_discreto(janela):
+    botao = janela.sistema.btn_log
+    assert botao.winfo_manager() == "place"
+    assert botao.cget("fg") == app.COR_BOTAO_LOG
+    assert botao.cget("bg") == app.COR_RODAPE
+
+
+def test_atalho_do_log_esta_ligado(janela):
+    assert "<Control-Shift-Key-L>" in janela.root.bind()
+
+
+def test_janela_de_log_mostra_linhas_antigas_e_novas(janela, memoria_log):
+    memoria_log.warning("antes de abrir")
+    janela.sistema.btn_log.invoke()
+    tela = janela.sistema.janela_log
+    try:
+        assert "WARNING antes de abrir" in tela.conteudo()
+
+        memoria_log.error("falhou")
+        tela.atualizar()
+        assert tela.conteudo().endswith("ERROR falhou")
+        assert "ERROR" in tela.texto.tag_names("end-2c")  # erro aparece em vermelho
+    finally:
+        tela.destroy()
+    assert tela.after_id is None
+
+
+def test_abrir_o_log_de_novo_reaproveita_a_janela(janela, memoria_log):
+    primeira = janela.sistema.abrir_log()
+    try:
+        assert janela.sistema.abrir_log() is primeira
+    finally:
+        primeira.destroy()
+    segunda = janela.sistema.abrir_log()
+    assert segunda is not primeira
+    segunda.destroy()
+
+
+def test_janela_de_log_limita_as_linhas(janela, memoria_log, monkeypatch):
+    monkeypatch.setattr(config, "LINHAS_LOG_TELA", 3)
+    tela = janela.sistema.abrir_log()
+    try:
+        for numero in range(5):
+            memoria_log.warning("linha %d", numero)
+        tela.atualizar()
+        esperado = ["WARNING linha 2", "WARNING linha 3", "WARNING linha 4"]
+        assert tela.conteudo().splitlines() == esperado
+    finally:
+        tela.destroy()
+
+
+def test_copiar_o_log(janela, memoria_log):
+    memoria_log.error("para copiar")
+    tela = janela.sistema.abrir_log()
+    try:
+        tela.copiar()
+        assert janela.root.clipboard_get() == "ERROR para copiar"
+    finally:
+        tela.destroy()
+
+
+def test_pasta_do_log_so_no_programa_instalado(janela, memoria_log, monkeypatch, tmp_path):
+    tela = janela.sistema.abrir_log()
+    assert str(tela.btn_pasta.cget("state")) == "disabled"
+    tela.destroy()
+
+    abertas = []
+    monkeypatch.setattr(config, "INSTALADO", True)
+    monkeypatch.setattr(config, "CAMINHO_LOG", tmp_path / "RaioX" / "raiox.log")
+    monkeypatch.setattr(app.armazenamento, "abrir_pasta", abertas.append)
+    tela = janela.sistema.abrir_log()
+    try:
+        assert str(tela.btn_pasta.cget("state")) == "normal"
+        tela.btn_pasta.invoke()
+        assert abertas == [tmp_path / "RaioX"]
+    finally:
+        tela.destroy()
+
+
+@pytest.mark.parametrize(
+    ("nivel", "mostrar_tudo", "aparece"),
+    [
+        ("INFO", False, False),
+        ("WARNING", False, True),
+        ("ERROR", False, True),
+        ("INFO", True, True),
+    ],
+)
+def test_por_padrao_so_erros_e_avisos_aparecem(nivel, mostrar_tudo, aparece):
+    import logging
+
+    from raiox.interface import janela_log
+
+    assert janela_log.visivel(logging.getLevelName(nivel), mostrar_tudo) is aparece
+
+
+def test_janela_de_log_esconde_info_e_mostra_com_mostrar_tudo(janela, memoria_log):
+    memoria_log.info("etapa 1")
+    memoria_log.warning("câmera parou")
+    memoria_log.error("Gemini falhou")
+    tela = janela.sistema.abrir_log()
+    try:
+        assert tela.conteudo().splitlines() == ["WARNING câmera parou", "ERROR Gemini falhou"]
+        assert tela.var_contagem.get() == "Erros: 1   Avisos: 1"
+
+        tela.caixa_tudo.invoke()
+        assert tela.conteudo().splitlines() == [
+            "INFO etapa 1",
+            "WARNING câmera parou",
+            "ERROR Gemini falhou",
+        ]
+
+        memoria_log.info("etapa 2")  # com a caixa marcada, INFO novo também aparece
+        tela.atualizar()
+        assert tela.conteudo().endswith("INFO etapa 2")
+
+        tela.caixa_tudo.invoke()
+        assert "INFO" not in tela.conteudo()
+    finally:
+        tela.destroy()

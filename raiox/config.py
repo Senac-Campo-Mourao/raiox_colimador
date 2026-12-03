@@ -1,5 +1,6 @@
 """Configurações ajustáveis do simulador."""
 
+import logging
 from pathlib import Path
 
 from raiox import pastas
@@ -53,6 +54,13 @@ CAMINHO_CHAVE = PASTA_DADOS / "gemini_key.txt"
 MODELOS_VISAO = ["gemini-3.8-flash", "gemini-3.5-flash"]  # etapa 1: análise (texto)
 MODELOS_IMAGEM = ["gemini-3.1-flash-image", "gemini-3-pro-image"]  # etapa 2: gera a imagem
 TIMEOUT_GEMINI_MS = 180000
+# Tela de carregamento: depois deste tempo, avisa que a geração está demorando mais que o normal
+AVISO_DEMORA_S = 60
+
+# Tela de log ao vivo (botão discreto no rodapé ou Ctrl+Shift+L)
+LINHAS_LOG_TELA = 2000  # linhas guardadas em memória e mostradas na tela
+INTERVALO_LOG_MS = 500  # a tela busca linhas novas a cada intervalo
+NIVEL_LOG_TELA = logging.WARNING  # a tela mostra erros e avisos; o resto só em "Mostrar tudo"
 
 # Colimação (campo de luz)
 FATOR_LIMIAR_COLIMACAO = 0.80  # aumente se o recorte pegar coisas além do campo

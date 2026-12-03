@@ -214,6 +214,58 @@ Mudanças de funcionalidade feitas depois da Fase 3, a pedido do usuário:
 3. Fazer o merge de `refatoracao` em `main` (hoje o `main` não tem nada do pacote `raiox/`).
 4. Opcional: ícone `.ico` do executável a partir do logotipo.
 
+## Tarefas pendentes (pedidas em 02/12/2026)
+
+Levantadas depois do uso no laboratório em 02/12/2026, a partir do `raiox.log` do programa instalado (Windows 10). Cada uma é uma mudança de funcionalidade, com tarefa e commit próprios.
+
+### [ ] P1 Descobrir se o travamento depois da foto é da câmera ou do programa
+O que o log de 02/12 mostra:
+- "A câmera parou de enviar imagem" apareceu 17 vezes. Em 8 delas, foi de 35 s a 2 min depois de um RX salvo (ex.: RX às 20:16:29, parada às 20:17:29). Nas outras, aconteceu sem nenhuma captura, de 10 a 30 s depois de abrir o programa (20:57:14 → 20:57:42; 21:30:32 → 21:30:43). Então a parada **não depende só da foto**.
+- Depois da parada, procurar de novo dá "não abriu" em todas as câmeras e backends: a webcam continua presa. Só volta ao fechar e abrir o programa.
+- Duas cópias do programa abertas ao mesmo tempo (21:23:31/21:23:32, 21:47:58/21:47:58, 20:12:14 duplicado): a segunda dá "abriu, mas nenhuma leitura deu certo". Provável clique duplo no atalho.
+- Às 21:37:42, o `gemini-3.8-flash` ficou 3 min sem responder até o timeout (`TIMEOUT_GEMINI_MS = 180000`). O reserva respondeu, mas o programa foi reaberto às 21:41:03, antes de salvar o RX. Para o usuário, isso também parece um travamento.
+
+Passos:
+- Registrar no log o momento da foto, o fim do processamento e o tempo de cada leitura da câmera (`read()` lento ou falho), para separar "a janela congelou" de "a câmera parou".
+- Testar a webcam sozinha por 10 min com outro programa (Câmera do Windows) e com um script só de leitura, sem Gemini.
+- Verificar economia de energia do USB (Gerenciador de Dispositivos → Hubs USB → "Permitir que o computador desligue este dispositivo").
+- Impedir duas cópias abertas ao mesmo tempo (mutex no Windows) ou avisar quando a câmera já está em uso.
+- Avaliar um timeout menor para a etapa 1 (3 min é muito tempo parado).
+
+### [x] P2 Tela de carregamento depois da foto
+- Depois de clicar em capturar, mostrar uma tela ou um painel de "Gerando radiografia..." até o RX aparecer. Hoje a geração leva de 15 a 30 s, e até 3 min quando um modelo trava.
+- Mostrar a etapa atual (analisando posicionamento → gerando imagem) e o tempo decorrido. Bloquear nova captura enquanto isso.
+- Continua na thread de trabalho com `fila_resultado`; a interface só é alterada na thread principal.
+
+Feito em 03/12/2026: painel sobre o recorte congelado (`app.mostrar_carregando`) com a etapa, uma barra indeterminada, o tempo decorrido e um aviso depois de `config.AVISO_DEMORA_S`. O pipeline avisa as etapas por `ao_progresso`, inclusive quando passa para o modelo reserva. O tempo total da geração vai para o log, o que ajuda na P1. Veja "Threads e concorrência" em [fluxograma.md](fluxograma.md).
+
+### [x] P3 Tela de log ao vivo
+- Janela ou aba que mostra o log enquanto o programa roda (um `logging.Handler` que manda as linhas para uma fila lida pela interface com `after`).
+- Botões para copiar o log e abrir a pasta do `raiox.log`.
+- No programa instalado não existe terminal: é a única forma de ver o log sem procurar o arquivo em `%APPDATA%\RaioX`.
+- Não pode mostrar a chave (o log já não a registra).
+
+Feito em 03/12/2026: `log_ao_vivo.MemoriaLog` guarda as últimas linhas, e `interface/janela_log.py` as mostra ao vivo, com copiar e abrir a pasta. Por padrão, mostra só erros e avisos, com a contagem de cada um; "Mostrar tudo" inclui as mensagens informativas. Ela abre pelo botão "log", discreto, no canto direito do rodapé ou pelo Ctrl+Shift+L. Veja "Logging" em [fluxograma.md](fluxograma.md).
+
+### [ ] P4 Melhorar a captura da colimação
+Casos do log de 02/12 em que a análise não encontrou o campo de luz certo:
+- 20:54: "no collimated x-ray light field visible": o recorte pegou a sala e a pessoa.
+- 20:55: campo de luz acima da cabeça, na parede.
+- 21:26: "severe photographic overexposure": o recorte saiu estourado (branco), sem anatomia visível.
+- 21:55: campo vazio, sem paciente.
+
+Somar a isso as falhas conhecidas com fundo claro (`cranio_ap`, `cranio_pa`, `cervical_ap`) e o aviso de nitidez nas fotos de lombar (veja "Fora do escopo"). Ideias: ajustar a exposição da foto antes do recorte, recusar a captura quando o recorte está estourado ou sem campo de luz, e usar as fotos de 02/12 como novos casos de teste.
+
+### [ ] P5 Prompt de geração: anéis e outros objetos de metal
+- Na etapa 2, objetos de metal visíveis na foto (anéis, relógios, pulseiras, brincos, colares, zíperes, botões de metal, piercings) devem aparecer no RX como imagens radiopacas (brancas, de bordas nítidas), na posição em que estão.
+- É um erro de preparo do paciente que o aluno precisa ver. A etapa 1 precisa listar esses objetos para a etapa 2.
+- Mudança intencional dos prompts: regenerar as referências com `ATUALIZAR_PROMPTS=1 pytest tests/test_gemini_pipeline.py -k prompts` e explicar no commit.
+
+### [ ] P6 Prompt de geração: outras partes do corpo no campo
+- Qualquer parte do corpo dentro do campo de luz deve aparecer no RX, mesmo que não seja a região do exame: dedos ou a mão de quem segura o paciente, a outra mão, o outro pé.
+- Exemplo do log, às 21:40: "right hand placed directly over the dorsal aspect of the left hand": as duas mãos sobrepostas devem aparecer.
+- Mesma regra de regenerar as referências dos prompts (P5).
+
 ## Fora do escopo
 
 Mudanças de funcionalidade, para depois da refatoração e em tarefas próprias:

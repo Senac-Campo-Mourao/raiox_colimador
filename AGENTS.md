@@ -27,6 +27,7 @@ Ao adicionar documentação de contexto (decisões, requisitos, protocolos radio
 | `raiox/gemini/prompts.py` | Textos dos prompts do Gemini |
 | `raiox/interface/app.py` | Janela Tkinter; só interface e orquestração, sem regra de negócio |
 | `raiox/pastas.py` | Pastas do usuário (Documentos, `%APPDATA%`) usadas pelo programa instalado |
+| `raiox/log_ao_vivo.py` | Últimas linhas do log em memória, para a janela de log ao vivo (`raiox/interface/janela_log.py`) |
 | `raiox/preferencias.py` | Preferências guardadas entre aberturas (câmera escolhida) |
 | `raiox/recursos/` | Imagens do programa (logotipo do Senac PR). Copiadas para o executável pelo `instalador/raiox.spec` |
 | `instalador/` | Configuração do PyInstaller (`raiox.spec`) e do Inno Setup (`raiox.iss`); veja [`context/instalador.md`](context/instalador.md) |

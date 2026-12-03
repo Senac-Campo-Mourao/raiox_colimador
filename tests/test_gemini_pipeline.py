@@ -96,6 +96,33 @@ def test_configuracao_das_chamadas(monkeypatch, foto, com_fratura, temperatura_e
     assert etapa_2.response_modalities == ["TEXT", "IMAGE"]
 
 
+def test_avisa_cada_etapa_na_ordem(monkeypatch, foto):
+    usar_cliente(monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso())])
+    etapas = []
+    saida = foto.with_name("rx.png")
+    pipeline.gerar_radiografia_simulada(str(foto), str(saida), ao_progresso=etapas.append)
+    assert etapas == [pipeline.ETAPA_ANALISE, pipeline.ETAPA_IMAGEM]
+
+
+def test_avisa_quando_usa_o_modelo_reserva(monkeypatch, foto):
+    usar_cliente(
+        monkeypatch,
+        [
+            RuntimeError("timeout"),
+            resposta_texto(ANALISE_FALSA),
+            resposta_imagem(png_falso()),
+        ],
+    )
+    etapas = []
+    saida = foto.with_name("rx.png")
+    pipeline.gerar_radiografia_simulada(str(foto), str(saida), ao_progresso=etapas.append)
+    assert etapas == [
+        pipeline.ETAPA_ANALISE,
+        f"{pipeline.ETAPA_ANALISE} (modelo reserva: {config.MODELOS_VISAO[1]})",
+        pipeline.ETAPA_IMAGEM,
+    ]
+
+
 # ----------------------------------------------------------------------
 # Prompts: devem chegar ao modelo idênticos, caractere por caractere
 # ----------------------------------------------------------------------
