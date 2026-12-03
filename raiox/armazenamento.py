@@ -46,6 +46,32 @@ def caminhos_do_exame(nome_paciente, incidencia, com_fratura, momento):
     )
 
 
+def caminho_foto_inteira(nome_paciente, momento):
+    """Caminho da foto inteira de uma captura, em ``config.PASTA_FOTOS_INTEIRAS``.
+
+    O nome começa pela data e hora, para a ordem alfabética ser a ordem das capturas.
+
+    :param nome_paciente: Nome digitado; é limpo com ``paciente.limpar_nome``.
+    :param momento: ``datetime`` da captura.
+    """
+    nome = paciente.limpar_nome(nome_paciente)
+    return config.PASTA_FOTOS_INTEIRAS / f"{momento:%Y-%m-%d_%H%M%S}_{nome}.jpg"
+
+
+def limitar_fotos_inteiras(maximo):
+    """Apaga as fotos inteiras mais antigas, deixando só as ``maximo`` mais recentes.
+
+    Mexe só em ``config.PASTA_FOTOS_INTEIRAS`` (nunca nos exames).
+
+    :return: Quantas fotos foram apagadas.
+    """
+    fotos = sorted(config.PASTA_FOTOS_INTEIRAS.glob("*.jpg"))
+    antigas = fotos[: max(0, len(fotos) - maximo)]
+    for foto in antigas:
+        foto.unlink()
+    return len(antigas)
+
+
 def montar_laudo(com_fratura, analise, gerado_em):
     """Retorna o texto do laudo: cabeçalho (fratura e data) seguido da análise da etapa 1."""
     cabecalho = (

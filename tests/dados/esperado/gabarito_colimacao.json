@@ -1,0 +1,102 @@
+{
+  "_descricao": "Retângulo (x, y, largura, altura) do campo de luz em cada foto de tests/dados/fotos, marcado por uma pessoa, na orientação da foto no disco (sem espelho). Edite com: python -m tests.ferramentas.marcar_gabarito",
+  "conferido": false,
+  "fotos": {
+    "cervical_ap.jpeg": [
+      510,
+      405,
+      231,
+      136
+    ],
+    "cranio_ap.jpeg": [
+      478,
+      341,
+      244,
+      200
+    ],
+    "cranio_pa.jpeg": [
+      513,
+      380,
+      247,
+      208
+    ],
+    "joelho_pa.jpeg": [
+      643,
+      389,
+      366,
+      268
+    ],
+    "joelho_perfil.jpeg": [
+      346,
+      294,
+      335,
+      385
+    ],
+    "lombar.jpeg": [
+      269,
+      323,
+      461,
+      429
+    ],
+    "lombar_1.jpeg": [
+      268,
+      313,
+      473,
+      440
+    ],
+    "lombar_ap.jpeg": [
+      254,
+      290,
+      479,
+      446
+    ],
+    "lombar_perfil.jpeg": [
+      267,
+      151,
+      478,
+      595
+    ],
+    "mao.jpeg": [
+      254,
+      148,
+      384,
+      551
+    ],
+    "mao_obliqua.jpeg": [
+      289,
+      167,
+      367,
+      552
+    ],
+    "pe_ap.jpeg": [
+      430,
+      320,
+      211,
+      406
+    ],
+    "pe_obliquo.jpeg": [
+      449,
+      299,
+      209,
+      407
+    ],
+    "torax_ap.jpeg": [
+      476,
+      278,
+      311,
+      327
+    ],
+    "torax_pa.jpeg": [
+      522,
+      256,
+      325,
+      338
+    ],
+    "torax_perfil.jpeg": [
+      461,
+      224,
+      313,
+      377
+    ]
+  }
+}

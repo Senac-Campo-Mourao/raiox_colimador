@@ -53,8 +53,9 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
              │ LOOP DE VÍDEO a cada 20 ms (app.atualizar_video)    │
              │  lê quadro → espelha (flip) → guarda frame_cru      │
              │  colimacao.detectar_colimacao(): limiar no          │
-             │  percentil 99, morfologia, maior contorno, área     │
-             │  2%–85%, margem de 1,5%                             │
+             │  percentil 99, morfologia, maior contorno com área  │
+             │  2%–85% e forma de campo (forma_de_campo: preenche  │
+             │  ≥60% do retângulo, lados até 3:1), margem de 1,5%  │
              │  colimacao.suavizar_retangulo(): 0,7 anterior +     │
              │  0,3 novo; retângulo verde só no preview            │
              └──────────────────────────┬──────────────────────────┘
@@ -73,10 +74,16 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
                          └──────────────┬──────────────┘
                                         │ sim
                          ┌──────────────▼──────────────┐
+                         │ app._guardar_foto_inteira():│
+                         │ foto inteira, sem espelho,  │
+                         │ em PASTA_FOTOS_INTEIRAS     │
+                         └──────────────┬──────────────┘
+                         ┌──────────────▼──────────────┐
                          │ app._imagem_aceita():       │
                          │ imagem.verificar_imagem()   │
                          │ campo de luz detectado?     │──não──► erro, volta ao loop
-                         │ brilho 40–225 e nitidez ≥25?│──não──► "Continuar mesmo assim?"
+                         │ brilho 40–225, nitidez ≥25, │──não──► "Continuar mesmo assim?"
+                         │ estourado (≥250) ≤ 20%?     │
                          └──────────────┬──────────────┘            │ não → volta ao loop
                                         │ sim / continuar ◄─────────┘
                          ┌──────────────▼──────────────┐
@@ -145,6 +152,8 @@ Cada captura grava em `<PASTA_BASE>/<nome_paciente>/<AAAA-MM-DD>/` (`armazenamen
 | `..._RX.png` | Radiografia simulada gerada pelo Gemini |
 | `..._LAUDO.txt` | `FRATURA: SIM/NAO`, data/hora e a análise da etapa 1 (gabarito) |
 
+Fora da pasta de exames, junto com o log (`config.PASTA_FOTOS_INTEIRAS`: `%APPDATA%\RaioX\fotos_inteiras` no programa instalado, `fotos_inteiras/` no repositório, ignorada pelo git), cada clique em capturar grava a foto inteira da câmera: `<AAAA-MM-DD>_<hhmmss>_<nome>.jpg`. Ela fica na orientação real (sem espelho), como as fotos de `tests/dados/fotos/`, e é gravada antes da verificação, inclusive quando o campo não é detectado. O log registra o caminho, a resolução e o retângulo detectado. Servem para reproduzir falhas de detecção e montar novos casos de teste. Só as `config.FOTOS_INTEIRAS_MAX` mais recentes são guardadas (`armazenamento.limitar_fotos_inteiras`). Elas têm a imagem do aluno: não publique.
+
 ## Threads e concorrência
 
 - A interface Tkinter roda na thread principal.
@@ -171,6 +180,7 @@ Situação atual do código:
 
 ## Limitações conhecidas
 
-- **Campo de luz pequeno com fundo claro:** nas fotos de teste `cranio_ap`, `cranio_pa` e `cervical_ap` (`tests/dados/fotos/`), a detecção não encontra o campo. O limiar é 80% do percentil 99 do brilho; a camiseta branca e a parede clara passam do limiar junto com a luz, e a região detectada fica grande demais ou se funde com o fundo. Os testes registram esse comportamento como está; corrigir é uma mudança de funcionalidade.
+- **Campo de luz pequeno (crânio e cervical):** nas fotos de teste `cranio_ap`, `cranio_pa` e `cervical_ap` (`tests/dados/fotos/`), a detecção não encontra o campo. A máscara isola o campo corretamente, mas ele ocupa só 1,8% da foto, abaixo de `AREA_MIN_COLIMACAO` (2%). No `cranio_ap`, o rosto, mais escuro, ainda divide o campo em dois pedaços de 0,9%. Essas fotos não foram tiradas da posição do colimador. Com a câmera no colimador, a fração do campo na imagem praticamente não depende da distância (campo e câmera abrem a partir do mesmo ponto), e a estimativa para crânio a 1 m é de cerca de 6%. Ajustar a área mínima espera fotos reais da câmera (`fotos_inteiras`).
+- **O campo precisa ser a região mais clara:** o limiar é relativo ao percentil 99. Se uma janela ou parede for mais clara que o campo, o campo pode sumir do limiar. O filtro de forma (`colimacao.forma_de_campo`) impede que uma mancha irregular vire "campo", mas não recupera um campo mais escuro que o fundo.
 - **Nitidez nas fotos de coluna lombar:** as quatro fotos de lombar geram o aviso "possivelmente desfocada" (nitidez 4–10, limite 25). O campo de luz sobre a roupa lisa tem pouca textura; o limite pode precisar de ajuste.
 - **Câmera no Windows (DirectShow trava):** num Windows 10 do laboratório, o `--testar-camera` mostrou que a webcam funciona pelo Media Foundation (imagem em ~1,4 s) e que o DirectShow trava na leitura da primeira imagem, desligando a câmera. Por isso `camera._backends()` tenta o Media Foundation primeiro, e uma câmera que abriu por um backend nunca é tentada por outro, nem quando a imagem vem preta. A resolução não é mais pedida por padrão (`config.CAMERA_RESOLUCAO = None`), porque pedir outra reinicia a transmissão. No `--testar-camera`, uma sondagem travada é encerrada com `taskkill /T` (árvore de processos): o `python.exe` do `.venv` no Windows é um lançador, e matar só ele deixava o filho travado segurando a câmera, o que fazia todas as aberturas seguintes darem "não abriu".

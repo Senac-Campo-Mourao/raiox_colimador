@@ -235,6 +235,35 @@ def test_falha_na_geracao_mostra_erro_e_volta_para_a_camera(janela, monkeypatch)
     assert not janela.sistema.congelado
 
 
+def test_captura_guarda_a_foto_inteira_sem_espelho(janela, monkeypatch):
+    monkeypatch.setattr(cliente, "gemini_configurado", lambda: False)
+    janela.sistema.entry_nome.insert(0, "João Silva")
+    janela.sistema.salvar_exame()
+
+    (foto,) = config.PASTA_FOTOS_INTEIRAS.glob("*_Joao_Silva.jpg")
+    guardada = cv2.imread(str(foto)).astype(int)
+    original = janela.camera.quadro.astype(int)  # a câmera falsa entrega sem espelho
+    assert guardada.shape == original.shape
+    assert np.abs(guardada - original).mean() < 3  # JPEG: só a perda da compressão
+    assert not list(config.PASTA_BASE.rglob("*.jpg"))  # fica fora da pasta de exames
+
+
+def test_foto_inteira_e_guardada_mesmo_sem_campo_de_luz(janela):
+    janela.sistema.rect_colimacao = None
+    janela.sistema.salvar_exame()
+    assert janela.dialogos[-1][1] == "Imagem inadequada"
+    assert len(list(config.PASTA_FOTOS_INTEIRAS.glob("*.jpg"))) == 1
+
+
+def test_falha_ao_guardar_a_foto_inteira_nao_impede_a_captura(janela, monkeypatch, caplog):
+    monkeypatch.setattr(cliente, "gemini_configurado", lambda: False)
+    config.PASTA_FOTOS_INTEIRAS.parent.mkdir(parents=True, exist_ok=True)
+    config.PASTA_FOTOS_INTEIRAS.write_text("um arquivo no lugar da pasta", encoding="utf-8")
+    janela.sistema.salvar_exame()
+    assert len(arquivos_gerados(config.PASTA_BASE)) == 1  # o recorte foi salvo
+    assert any("Foto inteira não gravada" in r.getMessage() for r in caplog.records)
+
+
 def test_data_de_nascimento_invalida_impede_a_captura(janela):
     janela.sistema.entry_nasc.insert(0, "31/02/1990")
     janela.sistema.salvar_exame()

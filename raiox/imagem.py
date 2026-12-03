@@ -50,6 +50,13 @@ def verificar_imagem(frame, rect):
     elif brilho > config.BRILHO_MAX:
         avisos.append(f"Imagem muito clara/estourada (brilho {brilho:.0f}).")
 
+    estourado = float((cinza >= config.NIVEL_ESTOURADO).mean())
+    if estourado > config.ESTOURADO_MAX:
+        avisos.append(
+            f"Campo de luz estourado: {estourado:.0%} do recorte está branco, sem detalhe. "
+            "Diminua a luz da sala ou a intensidade da luz do colimador."
+        )
+
     nitidez = float(cv2.Laplacian(cinza, cv2.CV_64F).var())
     if nitidez < config.NITIDEZ_MIN:
         avisos.append(f"Imagem possivelmente desfocada (nitidez {nitidez:.0f}).")

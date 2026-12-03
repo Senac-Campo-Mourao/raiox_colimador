@@ -31,17 +31,48 @@ def detectar_colimacao(frame):
     )
 
     contornos, _ = cv2.findContours(binaria, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if not contornos:
+    campo = _maior_campo_valido(contornos, h * w)
+    if campo is None:
         return None
 
-    maior = max(contornos, key=cv2.contourArea)
-    fracao = cv2.contourArea(maior) / float(h * w)
-    if not (config.AREA_MIN_COLIMACAO <= fracao <= config.AREA_MAX_COLIMACAO):
-        return None
-
-    x, y, cw, ch = cv2.boundingRect(maior)
+    x, y, cw, ch = cv2.boundingRect(campo)
     m = int(min(cw, ch) * config.MARGEM_COLIMACAO)
     return (x + m, y + m, max(1, cw - 2 * m), max(1, ch - 2 * m))
+
+
+def _maior_campo_valido(contornos, area_quadro):
+    """Devolve o maior contorno com tamanho e forma de campo de luz, ou None.
+
+    Testa do maior para o menor: se a maior mancha clara for a sala ou uma pessoa
+    iluminada, um campo de luz menor e retangular ainda pode ser encontrado.
+    """
+    for contorno in sorted(contornos, key=cv2.contourArea, reverse=True):
+        area = cv2.contourArea(contorno)
+        fracao = area / float(area_quadro)
+        if fracao > config.AREA_MAX_COLIMACAO:
+            continue
+        if fracao < config.AREA_MIN_COLIMACAO:
+            return None  # os seguintes são ainda menores
+        if forma_de_campo(contorno):
+            return contorno
+    return None
+
+
+def forma_de_campo(contorno):
+    """Diz se o contorno tem forma de campo de luz: um retângulo cheio, não alongado demais.
+
+    Usa o menor retângulo que contém o contorno (aceita campo girado):
+    ``config.PREENCHIMENTO_MIN_COLIMACAO`` e ``config.PROPORCAO_MAX_COLIMACAO``.
+    """
+    _, (largura, altura), _ = cv2.minAreaRect(contorno)
+    if min(largura, altura) < 1:
+        return False
+    preenchimento = cv2.contourArea(contorno) / (largura * altura)
+    proporcao = max(largura, altura) / min(largura, altura)
+    return (
+        preenchimento >= config.PREENCHIMENTO_MIN_COLIMACAO
+        and proporcao <= config.PROPORCAO_MAX_COLIMACAO
+    )
 
 
 def recortar(frame, rect):

@@ -10,6 +10,7 @@ Como o programa é empacotado e distribuído para os computadores Windows da esc
 - **Câmera:** o botão discreto **⚙ Câmera** (sob o vídeo) procura as câmeras (`camera.listar_cameras`), mostra uma miniatura de cada uma (`interface/selecao_camera.py`) e grava a escolha em `%APPDATA%\RaioX\preferencias.json` (`raiox/preferencias.py`). `config.CAMERA_INDICE` só vale enquanto não há escolha.
 - **Logotipo:** `raiox/recursos/logo_senac_pr.png`, mostrado no cabeçalho da janela e como ícone da janela. O `raiox.spec` copia `raiox/recursos/` para dentro do pacote (`datas`).
 - **Log:** `%APPDATA%\RaioX\raiox.log` (até 1 MB, com 3 cópias antigas). É o lugar para procurar erros, já que não há terminal.
+- **Fotos inteiras:** `%APPDATA%\RaioX\fotos_inteiras\`, a foto da câmera sem recorte a cada captura (as 300 mais recentes). Ficam junto com o log, escondidas do aluno, para reproduzir falhas de detecção. Têm a imagem do aluno.
 - **Instalação sem administrador:** o instalador instala para o usuário atual (`%LOCALAPPDATA%\Programs\RaioX`) sem pedir senha. Na primeira tela, dá para escolher instalar para todos os usuários (`C:\Program Files\RaioX`, exige administrador).
 - **Desinstalação:** remove o programa, mas mantém os exames e a chave, que são dados do usuário.
 

@@ -32,7 +32,9 @@
       375
     ],
     "erro": null,
-    "avisos": []
+    "avisos": [
+      "Campo de luz estourado: 34% do recorte está branco, sem detalhe. Diminua a luz da sala ou a intensidade da luz do colimador."
+    ]
   },
   "lombar.jpeg": {
     "retangulo": [

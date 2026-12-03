@@ -862,6 +862,7 @@ class SistemaRaioX:
         # 1) Captura da fotografia (neste instante) e 2) verificação
         frame = self.frame_cru.copy()
         rect = self.rect_colimacao
+        self._guardar_foto_inteira(frame, rect)  # antes da verificação: guarda também as falhas
         if not self._imagem_aceita(frame, rect):
             return
 
@@ -906,6 +907,29 @@ class SistemaRaioX:
             )
             return False
         return True
+
+    def _guardar_foto_inteira(self, frame, rect):
+        """Grava a foto inteira, junto com o log, para reproduzir falhas de detecção.
+
+        Grava na orientação real da câmera (como as fotos de ``tests/dados/fotos``). Uma falha
+        aqui só vai para o log: nunca impede a captura.
+        """
+        caminho = armazenamento.caminho_foto_inteira(self.entry_nome.get(), datetime.now())
+        try:
+            caminho.parent.mkdir(parents=True, exist_ok=True)
+            if not cv2.imwrite(str(caminho), cv2.flip(frame, 1)):
+                raise OSError("cv2.imwrite não gravou o arquivo")
+            armazenamento.limitar_fotos_inteiras(config.FOTOS_INTEIRAS_MAX)
+        except OSError as erro:
+            logger.warning("Foto inteira não gravada em %s: %s", caminho, erro)
+            return
+        logger.info(
+            "Foto inteira salva em %s (%dx%d; campo no preview espelhado: %s)",
+            caminho,
+            frame.shape[1],
+            frame.shape[0],
+            rect,
+        )
 
     def _imagem_aceita(self, frame, rect):
         """Verifica a foto; recusa erros fatais e pergunta ao usuário se houver avisos."""

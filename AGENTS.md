@@ -13,6 +13,7 @@ Antes de alterar o código, leia os arquivos da pasta [`context/`](context/):
 - [`context/fluxograma.md`](context/fluxograma.md): módulos, fluxo completo do programa (da câmera ao RX gerado) com as funções envolvidas, arquivos de saída, threads, logging e limitações conhecidas.
 - [`context/boas_praticas_python.md`](context/boas_praticas_python.md): regras de estilo, nomenclatura, imports, documentação, erros/logs e testes que todo código novo ou alterado deve seguir.
 - [`context/plano_refatoracao.md`](context/plano_refatoracao.md): histórico da refatoração para o pacote `raiox/` e a lista de mudanças de funcionalidade pendentes (seção "Fora do escopo").
+- [`context/p4_colimacao.md`](context/p4_colimacao.md): diagnóstico da detecção do campo de luz, a câmera usada (Aitek 720p presa ao colimador, distâncias por exame), o que foi feito na P4 e as tarefas que faltam (gabarito, resolução, `ANATOMY_VISIBLE`).
 - [`context/instalador.md`](context/instalador.md): instalador do Windows (PyInstaller + Inno Setup + GitHub Actions), pastas do programa instalado, chave digitada na primeira abertura e como gerar uma versão.
 
 Ao adicionar documentação de contexto (decisões, requisitos, protocolos radiológicos, prompts), crie o arquivo em `context/` e liste-o acima.
@@ -32,7 +33,8 @@ Ao adicionar documentação de contexto (decisões, requisitos, protocolos radio
 | `raiox/recursos/` | Imagens do programa (logotipo do Senac PR). Copiadas para o executável pelo `instalador/raiox.spec` |
 | `instalador/` | Configuração do PyInstaller (`raiox.spec`) e do Inno Setup (`raiox.iss`); veja [`context/instalador.md`](context/instalador.md) |
 | `.github/workflows/` | Workflow que gera o instalador do Windows |
-| `tests/` | Testes (`pytest`). `tests/dados/fotos/` tem fotos reais do colimador; `tests/dados/esperado/` tem as referências |
+| `tests/` | Testes (`pytest`). `tests/dados/fotos/` tem fotos reais do colimador; `tests/dados/esperado/` tem as referências, inclusive o gabarito do campo de luz (`gabarito_colimacao.json`, medido por IoU em `tests/gabarito.py`) |
+| `tests/ferramentas/` | Ferramentas manuais (não são testes): marcar o gabarito com o mouse e gerar o relatório de acerto da detecção; veja [`context/p4_colimacao.md`](context/p4_colimacao.md) |
 | `context/` | Documentação de contexto para agentes |
 | `exames/` | Saída gerada em tempo de execução (`<paciente>/<data>/`). Não editar manualmente. No programa instalado fica em `Documentos\RaioX\exames` |
 | `gemini_key.txt` | Chave da API Gemini. **Segredo: nunca ler, exibir, copiar ou versionar**. No programa instalado fica em `%APPDATA%\RaioX` |

@@ -26,6 +26,14 @@ def sem_preferencias_reais(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def sem_fotos_inteiras_reais(monkeypatch, tmp_path):
+    """Grava as fotos inteiras das capturas numa pasta temporária."""
+    from raiox import config
+
+    monkeypatch.setattr(config, "PASTA_FOTOS_INTEIRAS", tmp_path / "fotos_inteiras")
+
+
+@pytest.fixture(autouse=True)
 def sem_espera(monkeypatch):
     """Elimina as pausas de repetição do pipeline Gemini."""
     monkeypatch.setattr("time.sleep", lambda _segundos: None)

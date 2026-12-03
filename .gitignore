@@ -5,6 +5,7 @@ gemini*key*.txt*
 
 # Exames gerados em tempo de execução (dados de pacientes)
 exames/
+fotos_inteiras/
 
 # Preferências locais (câmera escolhida)
 preferencias.json

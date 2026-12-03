@@ -256,6 +256,20 @@ Casos do log de 02/12 em que a análise não encontrou o campo de luz certo:
 
 Somar a isso as falhas conhecidas com fundo claro (`cranio_ap`, `cranio_pa`, `cervical_ap`) e o aviso de nitidez nas fotos de lombar (veja "Fora do escopo"). Ideias: ajustar a exposição da foto antes do recorte, recusar a captura quando o recorte está estourado ou sem campo de luz, e usar as fotos de 02/12 como novos casos de teste.
 
+Câmera: Aitek Webcam Intuitive (720p, foco fixo), presa ao colimador. A distância até a placa varia com o exame: tórax a 1,8 m, crânio e cervical a cerca de 1 m. Em 02/12 a câmera entregou 640×480 (o programa não pede resolução).
+
+Feito em 03/12/2026:
+- [x] Forma de campo: `colimacao.forma_de_campo` só aceita manchas que preenchem ≥60% do menor retângulo que as contém, com lados até 3:1. Testa da maior para a menor, então um campo menor é achado mesmo com a sala iluminada maior. Nenhum retângulo das 16 fotos de teste mudou.
+- [x] Campo estourado: `verificar_imagem` avisa quando mais de 20% do recorte tem cinza ≥250. O `joelho_perfil` passou a receber o aviso (34%); referência regenerada.
+- [x] Foto inteira de cada captura em `PASTA_FOTOS_INTEIRAS`, junto com o log (as 300 mais recentes).
+- [x] Corrigida a causa documentada da falha em crânio e cervical: campo pequeno demais (1,8% < 2%), não fundo claro.
+
+Falta:
+- [ ] Com a câmera: testar 1280×720 pelo Media Foundation e, se funcionar, oferecer a escolha da resolução.
+- [x] Gabarito das 16 fotos de teste medido por IoU (T1 em [p4_colimacao.md](p4_colimacao.md)); falta a conferência do usuário e acrescentar fotos reais da Aitek (de `fotos_inteiras`).
+- [ ] Área mínima e junção de pedaços (crânio), recalibradas com as fotos reais.
+- [ ] Etapa 1 devolver `ANATOMY_VISIBLE: NO` para campo vazio ou fora do paciente, sem gerar a imagem.
+
 ### [ ] P5 Prompt de geração: anéis e outros objetos de metal
 - Na etapa 2, objetos de metal visíveis na foto (anéis, relógios, pulseiras, brincos, colares, zíperes, botões de metal, piercings) devem aparecer no RX como imagens radiopacas (brancas, de bordas nítidas), na posição em que estão.
 - É um erro de preparo do paciente que o aluno precisa ver. A etapa 1 precisa listar esses objetos para a etapa 2.
