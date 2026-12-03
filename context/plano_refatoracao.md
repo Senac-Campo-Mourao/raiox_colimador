@@ -284,6 +284,13 @@ Feito em 03/12/2026: a etapa 1 devolve `METAL_OBJECTS` (forma e posição de cad
 
 Feito em 03/12/2026: a etapa 1 devolve `OTHER_BODY_PARTS_IN_FIELD` (posição e o que cada parte sobrepõe), e a etapa 2 desenha cada parte com ossos e partes moles próprios, sobrepondo os ossos onde há sobreposição. As frases que falavam de "the limb" no fundo preto e no fecho passaram a falar de "the body parts", para o modelo não apagar a outra mão. Referências dos prompts regeneradas.
 
+### [ ] P7 Etapa 2 fiel à foto (trava de geometria)
+Caso de 03/12/2026 às 18:04: a foto (recorte) mostrava um rosto **de frente**, cortado no canto inferior esquerdo, com a parede ocupando o resto. A etapa 1 analisou certo ("frontal view", "light field absent"), mas a etapa 2 gerou um crânio **de perfil**, inteiro e centralizado, com outro modelo de óculos. O modelo de imagem desenhou a radiografia típica em vez de converter a foto.
+
+Feito em 03/12/2026: as regras da etapa 2 começam com uma "GEOMETRY LOCK". Ela pede uma conversão imagem a imagem, com o mesmo enquadramento, posição, tamanho e cortes nas bordas, e a mesma projeção vista pela câmera, nunca a projeção de livro. Pede também só a anatomia visível, sem completar nem recentralizar. A análise passa a servir só para identificar a anatomia, o metal e as outras partes do corpo; a geometria vem da foto. O termo "limb" foi trocado por "body part", porque o prompt vale para qualquer região. Referências dos prompts regeneradas.
+
+Falta validar com o Gemini real, recapturando o mesmo caso. Se o modelo ainda trocar a projeção, as próximas opções são: enviar a imagem antes do texto, encurtar o prompt ou preferir o `gemini-3-pro-image`, que segue melhor a imagem de entrada, porém é mais caro. Desta captura também vem um exemplo para a T4: sem campo de luz, a detecção aceitou a parede, e a etapa 1 percebeu ("light field absent").
+
 ## Fora do escopo
 
 Mudanças de funcionalidade, para depois da refatoração e em tarefas próprias:

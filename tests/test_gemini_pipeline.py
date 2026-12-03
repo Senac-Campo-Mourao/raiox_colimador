@@ -153,6 +153,17 @@ def test_etapa_1_recebe_a_foto_inteira_e_etapa_2_o_recorte(monkeypatch, foto):
     assert etapa_2.contents[1].inline_data.mime_type == "image/png"
 
 
+@pytest.mark.parametrize("com_fratura", [False, True])
+def test_etapa_2_trava_a_geometria_da_foto(com_fratura):
+    """O RX deve ser a foto convertida, não uma radiografia típica do livro."""
+    prompt = prompts.montar_prompt_etapa_2(ANALISE_FALSA, com_fratura)
+    assert "IMAGE-TO-IMAGE conversion, not a new drawing" in prompt
+    assert "GEOMETRY LOCK" in prompt
+    assert "NEVER switch to the standard textbook projection" in prompt
+    assert "Render ONLY the anatomy visible in the photo" in prompt
+    assert "the limb" not in prompt  # o prompt vale para qualquer parte do corpo
+
+
 def test_prompt_da_etapa_1_explica_o_campo_na_foto_inteira():
     prompt = prompts.montar_prompt_etapa_1(False)
     assert prompt.startswith("This is the full photo from the camera mounted on the X-ray")

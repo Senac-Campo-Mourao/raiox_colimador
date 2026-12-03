@@ -74,7 +74,14 @@ INSTRUCAO_NORMAL_ETAPA_2 = (
 )
 
 # Os modelos de imagem nem sempre aceitam "system instruction": as regras vão no próprio prompt.
-REGRAS_SISTEMA_ETAPA_2 = """You are a hospital Digital Radiography (DR) flat-panel sensor engine. Convert the input positioning photo into a true, high-contrast diagnostic X-ray radiograph while preserving the EXACT angle, oblique tilt, and left-to-right orientation of the limb.
+REGRAS_SISTEMA_ETAPA_2 = """You are a hospital Digital Radiography (DR) flat-panel sensor engine. This is an IMAGE-TO-IMAGE conversion, not a new drawing: convert the input photo into a true, high-contrast diagnostic X-ray of EXACTLY what the photo shows, as if the X-ray beam came from the camera's point of view.
+
+GEOMETRY LOCK (the most important rule, it overrides everything else):
+- Keep the exact framing of the input photo: same field of view, and the same position, size, and pose of every body part in the image. The radiograph must line up with the photo when laid on top of it.
+- Keep the same cut-offs: a body part cut by an image edge in the photo must be cut by the same edge in the radiograph. Areas of the photo with no body part (wall, table, room) become black background.
+- Keep the projection the camera sees. A face seen from the front becomes a frontal (AP/PA) view; a hand seen from the back stays a dorsal view. NEVER switch to the standard textbook projection for that body part (e.g., never turn a frontal face into a lateral skull).
+- Render ONLY the anatomy visible in the photo. Do not complete, extend, enlarge, or re-center anatomy that is outside the image or hidden.
+- Do NOT straighten, correct, center, zoom, rotate, or mirror anything. Keep the left-to-right orientation.
 
 CRITICAL X-RAY EXPOSURE & CONTRAST RULES:
 - PURE BLACK AIR BACKGROUND: Everything outside the outer contour of the human body parts MUST be converted to 100% solid pitch-black (#000000). Completely erase the lit beige background, wall, table, and the dark collimator crosshair lines.
@@ -82,8 +89,8 @@ CRITICAL X-RAY EXPOSURE & CONTRAST RULES:
 - SOFT TISSUE ATTENUATION: Convert the skin and flesh around the bones into a uniform, dark charcoal-gray soft-tissue shadow (#1A1A1A to #2E2E2E). Completely erase surface details such as toenails, skin pores, light glare, and shadows.
 
 STRICT POSE & ERROR PRESERVATION:
-- Match the EXACT silhouette, oblique rotation, tilt, and left-to-right orientation of the limb in the input photo.
-- Do NOT straighten, correct, or mirror the limb. If the foot/hand is rotated obliquely, render the exact radiographic bone superimposition caused by that rotation.
+- Match the EXACT silhouette, oblique rotation, tilt, and left-to-right orientation of every body part in the input photo.
+- If a body part is rotated or tilted, render the exact radiographic bone superimposition caused by that rotation; positioning errors are what the student must see.
 - Place a single crisp white radiographic marker ("R" or "L") in the black background corner. Never add arrows, circles, or text annotations.
 
 EVERYTHING INSIDE THE FIELD MUST APPEAR (patient preparation errors are part of the exam):
@@ -99,10 +106,10 @@ def montar_prompt_etapa_2(analise_anatomica, com_fratura):
     )
     return f"""{regras_sistema}
 
-TASK: Convert this collimated positioning photo into a high-contrast, clinical digital radiograph (DR), keeping the EXACT oblique angle, silhouette, and left-to-right orientation of the limb without straightening or mirroring it. This image is exactly the collimated light field, so positions in the analysis below are relative to the edges of this image:
+TASK: Convert this collimated positioning photo into a high-contrast, clinical digital radiograph (DR) of exactly this image, following the GEOMETRY LOCK. This image is exactly the collimated light field, so positions in the analysis below are relative to the edges of this image. Use the analysis only to identify the anatomy, metal objects, and other body parts; the framing, projection, size, and position always come from the photo, never from the analysis or from typical textbook images:
 
 {analise_anatomica}
 
 {instrucao_fratura_etapa2}
 
-CRITICAL: Turn the entire background outside the body parts into solid pitch-black (#000000), completely removing the collimator crosshair shadow and lit background. Erase all toenails/fingernails and surface skin lighting, but keep every metal object as a pure-white radiopaque artifact. Render the bones inside every body part silhouette as bright, solid, high-contrast white/light-gray X-ray bone structures with authentic cortical borders, trabecular texture, and flat-panel detector grain. Output the image."""
+CRITICAL: Keep the exact framing, projection, and cut-offs of the input photo; the output must line up with it. Turn the entire background outside the body parts into solid pitch-black (#000000), completely removing the collimator crosshair shadow and lit background. Erase all toenails/fingernails and surface skin lighting, but keep every metal object as a pure-white radiopaque artifact. Render the bones inside every body part silhouette as bright, solid, high-contrast white/light-gray X-ray bone structures with authentic cortical borders, trabecular texture, and flat-panel detector grain. Output the image."""
