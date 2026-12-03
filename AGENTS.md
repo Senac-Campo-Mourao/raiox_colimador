@@ -69,7 +69,8 @@ O instalador do Windows é gerado pelo GitHub Actions ao publicar uma tag `v*`; 
 - Regra de negócio fica fora de `raiox/interface/`, em funções puras testáveis. A interface só lê campos, mostra diálogos e chama essas funções.
 - A interface Tkinter só pode ser alterada na thread principal. Trabalho demorado (chamadas ao Gemini) roda em thread e devolve o resultado por `fila_resultado`.
 - O retângulo verde de colimação aparece só no preview e nunca entra nos arquivos salvos.
-- O preview é espelhado. O recorte salvo e enviado ao Gemini volta à orientação real (`CORTE_SEM_ESPELHO`). Preserve isso: a lateralidade (marcador R/L) depende dela.
+- O preview é espelhado. As fotos salvas e enviadas ao Gemini voltam à orientação real (`CORTE_SEM_ESPELHO`). Preserve isso: a lateralidade (marcador R/L) depende dela.
+- A etapa 1 do Gemini (análise) recebe a **foto inteira** da câmera, para ver o campo no contexto. A etapa 2 (imagem) recebe **só o recorte** do campo de luz (`imagem.preparar_fotos`). A análise descreve posições em relação às bordas do campo, que na etapa 2 são as bordas da imagem.
 - Os modelos Gemini ficam em listas com fallback (`MODELOS_VISAO`, `MODELOS_IMAGEM`). Ao trocar um modelo, mantenha pelo menos uma alternativa.
 - Use `logging` (`logger = logging.getLogger(__name__)`), não `print`. A exceção é o `--testar`, cuja saída é o próprio relatório.
 

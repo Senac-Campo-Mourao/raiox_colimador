@@ -37,7 +37,7 @@ def analisar_posicionamento(client, foto, com_fratura, ao_progresso=None):
     """Etapa 1: descreve o posicionamento visto na foto (e escolhe a fratura, se ativada).
 
     :param client: Cliente Gemini.
-    :param foto: ``Part`` com a foto recortada.
+    :param foto: ``Part`` com a foto inteira da câmera (ou o recorte, se não houver a inteira).
     :param com_fratura: Se o modelo deve planejar uma fratura aleatória.
     :param ao_progresso: Função chamada com o texto da etapa antes de cada modelo.
     :return: Texto da análise, usado na etapa 2 e gravado como gabarito.
@@ -96,10 +96,19 @@ def gerar_imagem(client, foto, analise_anatomica, com_fratura, ao_progresso=None
 
 
 def gerar_radiografia_simulada(
-    caminho_foto, caminho_saida, com_fratura=False, mime_type="image/png", ao_progresso=None
+    caminho_foto,
+    caminho_saida,
+    com_fratura=False,
+    mime_type="image/png",
+    ao_progresso=None,
+    foto_inteira=None,
 ):
     """
-    Gera uma radiografia digital a partir da foto recortada do colimador.
+    Gera uma radiografia digital a partir das fotos do colimador.
+
+    A etapa 1 (análise) recebe ``foto_inteira``: a foto inteira da câmera, para ver o campo de
+    luz no contexto (centralização, colimação, o que está fora). A etapa 2 (imagem) recebe só o
+    recorte do campo (``caminho_foto``). Sem ``foto_inteira``, as duas etapas usam o recorte.
 
     - com_fratura=False: anatomia óssea íntegra (mantendo erros de posicionamento do aluno).
     - com_fratura=True: fratura aleatória clinicamente plausível em um dos ossos visíveis.
@@ -114,8 +123,14 @@ def gerar_radiografia_simulada(
 
     with open(caminho_foto, "rb") as f:
         foto = genai_types.Part.from_bytes(data=f.read(), mime_type=mime_type)
+    foto_etapa_1 = foto
+    if foto_inteira is not None:
+        foto_etapa_1 = genai_types.Part.from_bytes(data=foto_inteira, mime_type="image/jpeg")
+    logger.info(
+        "Etapa 1 com a %s", "foto inteira" if foto_inteira is not None else "foto recortada"
+    )
 
-    analise_anatomica = analisar_posicionamento(client, foto, com_fratura, ao_progresso)
+    analise_anatomica = analisar_posicionamento(client, foto_etapa_1, com_fratura, ao_progresso)
     logger.info("Análise (fratura=%s):\n%s", com_fratura, analise_anatomica)
 
     dados_imagem = gerar_imagem(client, foto, analise_anatomica, com_fratura, ao_progresso)

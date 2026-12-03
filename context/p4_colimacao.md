@@ -87,6 +87,10 @@ Conta feita com ângulo de 78° na diagonal; com 65°, os valores sobem cerca de
   - o log registra o caminho, a resolução e o retângulo detectado.
 - **Documentação:** corrigida a causa da falha de crânio e cervical em [fluxograma.md](fluxograma.md).
 
+### Foto enviada a cada etapa (decisão de 03/12/2026)
+
+A etapa 1 recebe a **foto inteira** da câmera, ajustada, sem espelho, em JPEG (`QUALIDADE_JPEG_ETAPA_1`). A etapa 2 recebe **só o recorte** (`_CORTE.png`). Com a foto inteira, a análise pode avaliar a centralização e se o campo está aberto ou fechado demais (`COLLIMATION_CUTOFFS`). Também fica mais fácil perceber que o recorte pegou a sala ou a parede, o que prepara a T4. O prompt da etapa 1 explica que o campo é o retângulo de luz e pede as posições em relação às bordas do campo, que na etapa 2 são as bordas da imagem.
+
 ## Tarefas que faltam
 
 ### T1. Gabarito do campo de luz

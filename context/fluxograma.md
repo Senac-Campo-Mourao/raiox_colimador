@@ -87,10 +87,11 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
                          └──────────────┬──────────────┘            │ não → volta ao loop
                                         │ sim / continuar ◄─────────┘
                          ┌──────────────▼──────────────┐
-                         │ imagem.preparar_recorte():  │
+                         │ imagem.preparar_fotos():    │
                          │ ajustar_foto (gama + CLAHE  │
-                         │ + denoise) → recortar →     │
-                         │ desfaz espelho              │
+                         │ + denoise) uma vez → foto   │
+                         │ inteira e recorte, os dois  │
+                         │ sem espelho                 │
                          │ armazenamento.caminhos_do_  │
                          │ exame() → app._gravar_      │
                          │ recorte(): _CORTE.png       │
@@ -112,15 +113,21 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
              │ ETAPA 1: pipeline.analisar_posicionamento()         │
              │  MODELOS_VISAO (gemini-3.8-flash, texto)            │
              │  prompts.montar_prompt_etapa_1 + SISTEMA_ETAPA_1    │
+             │  FOTO INTEIRA (JPEG, imagem.codificar_jpeg): vê o   │
+             │  campo no contexto (centralização, colimação)       │
              │  foto → BODY_PART_AND_SIDE, ACTUAL_PROJECTION_AND_  │
              │  ROTATION, BONE_OVERLAP_AND_GEOMETRY, COLLIMATION_  │
-             │  CUTOFFS, MARKER, PATHOLOGY_MODE (+ fratura)        │
+             │  CUTOFFS, METAL_OBJECTS, OTHER_BODY_PARTS_IN_FIELD, │
+             │  MARKER, PATHOLOGY_MODE (+ fratura)                 │
              │                                                     │
              │ ETAPA 2: pipeline.gerar_imagem()                    │
              │  MODELOS_IMAGEM (gemini-3.1-flash-image)            │
              │  prompts.montar_prompt_etapa_2(análise, fratura)    │
-             │  foto + análise → radiografia DR: fundo preto,      │
-             │  ossos brancos, mesma pose e erros, marcador R/L    │
+             │  RECORTE (_CORTE.png) + análise → radiografia DR:   │
+             │  fundo preto,                                       │
+             │  ossos brancos, mesma pose e erros, marcador R/L,   │
+             │  metal em branco puro e todas as partes do corpo    │
+             │  que estão no campo (erros de preparo do paciente)  │
              │                                                     │
              │ cliente.com_reserva(): tenta cada modelo da lista,  │
              │ com 1 repetição após 4 s em caso de 503             │

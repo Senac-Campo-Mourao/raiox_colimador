@@ -267,3 +267,26 @@ def test_ajustar_ao_painel_com_limites_dados():
 def test_ajustar_ao_painel_nao_amplia():
     pequena = np.zeros((100, 80, 3), dtype=np.uint8)
     assert imagem.ajustar_ao_painel(pequena, 1000, 1000).shape == (100, 80, 3)
+
+
+def test_preparar_fotos_devolve_a_inteira_e_o_recorte_sem_espelho():
+    quadro = ler_foto("mao.jpeg")  # espelhado, como na interface
+    retangulo = colimacao.detectar_colimacao(quadro)
+    inteira, corte = imagem.preparar_fotos(quadro, retangulo)
+
+    assert inteira.shape == quadro.shape
+    assert np.array_equal(inteira, cv2.flip(imagem.ajustar_foto(quadro), 1))
+    assert np.array_equal(corte, imagem.preparar_recorte(quadro, retangulo))
+    # O recorte é o pedaço da foto inteira onde está o campo (com x espelhado)
+    x, y, w, h = retangulo
+    x = quadro.shape[1] - x - w
+    assert np.array_equal(inteira[y : y + h, x : x + w], corte)
+
+
+def test_codificar_jpeg_volta_a_mesma_imagem():
+    original = ler_foto("mao.jpeg")
+    dados = imagem.codificar_jpeg(original)
+    assert dados[:2] == b"\xff\xd8"  # assinatura do JPEG
+    decodificada = cv2.imdecode(np.frombuffer(dados, np.uint8), cv2.IMREAD_COLOR)
+    assert decodificada.shape == original.shape
+    assert np.abs(decodificada.astype(int) - original.astype(int)).mean() < 3

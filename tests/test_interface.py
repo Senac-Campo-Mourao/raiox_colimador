@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 import pytest
 
-from raiox import config
+from raiox import config, imagem
 from raiox.gemini import cliente, pipeline
 from raiox.interface import app
 from tests.conftest import PASTA_DADOS, PASTA_FOTOS, png_falso
@@ -115,7 +115,10 @@ def test_captura_sem_gemini_salva_so_o_recorte(janela, monkeypatch):
 
 
 def test_captura_com_gemini_gera_rx_e_laudo(janela, monkeypatch):
-    def gerar_falso(caminho_foto, caminho_saida, com_fratura=False, **_kwargs):
+    recebidas = {}
+
+    def gerar_falso(caminho_foto, caminho_saida, com_fratura=False, **kwargs):
+        recebidas.update(kwargs)
         with open(caminho_saida, "wb") as arquivo:
             arquivo.write(png_falso())
         return "ANALISE FALSA"
@@ -137,6 +140,13 @@ def test_captura_com_gemini_gera_rx_e_laudo(janela, monkeypatch):
     assert linhas[1].startswith("Gerado em: ")
     assert linhas[2:] == ["-" * 50, "ANALISE FALSA"]
     assert janela.sistema.status_processo.get().startswith("Radiografia gerada em 0:")
+
+    # A etapa 1 recebe a foto inteira, ajustada e na orientação real (sem o espelho da tela)
+    inteira = cv2.imdecode(np.frombuffer(recebidas["foto_inteira"], np.uint8), cv2.IMREAD_COLOR)
+    quadro = janela.camera.quadro
+    assert inteira.shape == quadro.shape
+    esperada = cv2.flip(imagem.ajustar_foto(cv2.flip(quadro, 1)), 1)
+    assert np.abs(inteira.astype(int) - esperada.astype(int)).mean() < 3
 
 
 # ----------------------------------------------------------------------

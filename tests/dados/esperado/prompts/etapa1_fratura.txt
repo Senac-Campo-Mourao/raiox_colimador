@@ -1,9 +1,11 @@
-Analyze the exact positioning inside this collimated field and output strictly in this format:
+This is the full photo from the camera mounted on the X-ray collimator. The collimated light field is the bright rectangle of light (usually with a dark crosshair); only what is inside it will be on the radiograph. Analyze the exact positioning inside the light field and describe every position relative to the light field edges (top, bottom, left, right), not to the whole photo. Output strictly in this format:
 
 BODY_PART_AND_SIDE: [exact anatomy and side, e.g., right foot dorsal view, left wrist]
 ACTUAL_PROJECTION_AND_ROTATION: [exact angle/rotation visible—e.g., "medial oblique rotation (~30 degrees), NOT true AP", or "tilted laterally"]
-BONE_OVERLAP_AND_GEOMETRY: [describe how bones overlap due to this angle—e.g., "3rd to 5th metatarsals partially superimposed, lateral border lifted, big toe on the left side of the frame"]
-COLLIMATION_CUTOFFS: [exact borders where anatomy is clipped or centered]
+BONE_OVERLAP_AND_GEOMETRY: [describe how bones overlap due to this angle—e.g., "3rd to 5th metatarsals partially superimposed, lateral border lifted, big toe on the left side of the light field"]
+COLLIMATION_CUTOFFS: [exact light field borders where anatomy is clipped, whether the field is centered on the anatomy, and whether it is too open or too closed for this exam]
+METAL_OBJECTS: [every metallic object inside the light field—rings, watches, bracelets, earrings, necklaces, piercings, zippers, metal buttons, hair clips—with its exact shape and position on the anatomy, e.g., "wide ring around the proximal phalanx of the left 4th finger", or "none"]
+OTHER_BODY_PARTS_IN_FIELD: [every body part inside the light field besides the main anatomy—e.g., the patient's other hand or foot, or fingers/hand of a person holding the patient—with its exact position and what it overlaps, e.g., "right hand lying over the dorsum of the left hand, fingers crossing the metacarpals", or "none"]
 MARKER: [R or L]
 PATHOLOGY_MODE: RANDOM_FRACTURE
 TARGET_FRACTURE_BONE: [pick ONE specific bone visible in the light field, e.g., "shaft of the 5th metatarsal" or "distal radius"]

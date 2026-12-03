@@ -791,8 +791,11 @@ class SistemaRaioX:
     # ------------------------------------------------------------------
     # Geração da radiografia (thread -> fila -> interface)
     # ------------------------------------------------------------------
-    def gerar_em_segundo_plano(self, arq_corte, arq_rx, arq_laudo, com_fratura):
+    def gerar_em_segundo_plano(self, arq_corte, arq_rx, arq_laudo, com_fratura, foto_inteira):
         """Gera a radiografia e o laudo numa thread; etapas e resultado vão para a fila.
+
+        ``foto_inteira`` (JPEG em bytes, orientação real) vai para a etapa 1; o recorte
+        ``arq_corte``, para a etapa 2.
 
         Mensagens da fila: ``("etapa", texto)`` durante a geração e
         ``("fim", ok, mensagem, arq_rx, arq_laudo)`` no final.
@@ -812,6 +815,7 @@ class SistemaRaioX:
                     com_fratura=com_fratura,
                     mime_type="image/png",
                     ao_progresso=avisar_etapa,
+                    foto_inteira=foto_inteira,
                 )
                 laudo = armazenamento.montar_laudo(com_fratura, analise, datetime.now())
                 Path(arq_laudo).write_text(laudo, encoding="utf-8")
@@ -866,8 +870,9 @@ class SistemaRaioX:
         if not self._imagem_aceita(frame, rect):
             return
 
-        # 3) Ajuste da fotografia (iluminação e qualidade) e 4) recorte
-        corte = imagem.preparar_recorte(frame, rect)
+        # 3) Ajuste da fotografia (iluminação e qualidade) e 4) recorte.
+        # A foto inteira vai para a etapa 1 (análise); o recorte, para a etapa 2 (imagem).
+        inteira, corte = imagem.preparar_fotos(frame, rect)
 
         self.atualizar_hora()
         com_fratura = self.var_fratura.get()
@@ -890,7 +895,13 @@ class SistemaRaioX:
             self.btn_voltar.configure(state=tk.DISABLED)
             self.status_processo.set("Gerando radiografia... aguarde.")
             self.mostrar_carregando()
-            self.gerar_em_segundo_plano(arquivos.corte, arquivos.rx, arquivos.laudo, com_fratura)
+            self.gerar_em_segundo_plano(
+                arquivos.corte,
+                arquivos.rx,
+                arquivos.laudo,
+                com_fratura,
+                imagem.codificar_jpeg(inteira),
+            )
         else:
             self._avisar_gemini_nao_configurado(arquivos.corte)
 

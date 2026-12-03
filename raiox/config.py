@@ -58,6 +58,8 @@ CAMINHO_CHAVE = PASTA_DADOS / "gemini_key.txt"
 MODELOS_VISAO = ["gemini-3.8-flash", "gemini-3.5-flash"]  # etapa 1: análise (texto)
 MODELOS_IMAGEM = ["gemini-3.1-flash-image", "gemini-3-pro-image"]  # etapa 2: gera a imagem
 TIMEOUT_GEMINI_MS = 180000
+# Qualidade do JPEG da foto inteira enviada à etapa 1 (o recorte vai em PNG para a etapa 2)
+QUALIDADE_JPEG_ETAPA_1 = 90
 # Tela de carregamento: depois deste tempo, avisa que a geração está demorando mais que o normal
 AVISO_DEMORA_S = 60
 

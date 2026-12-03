@@ -270,15 +270,19 @@ Falta:
 - [ ] Área mínima e junção de pedaços (crânio), recalibradas com as fotos reais.
 - [ ] Etapa 1 devolver `ANATOMY_VISIBLE: NO` para campo vazio ou fora do paciente, sem gerar a imagem.
 
-### [ ] P5 Prompt de geração: anéis e outros objetos de metal
+### [x] P5 Prompt de geração: anéis e outros objetos de metal
 - Na etapa 2, objetos de metal visíveis na foto (anéis, relógios, pulseiras, brincos, colares, zíperes, botões de metal, piercings) devem aparecer no RX como imagens radiopacas (brancas, de bordas nítidas), na posição em que estão.
 - É um erro de preparo do paciente que o aluno precisa ver. A etapa 1 precisa listar esses objetos para a etapa 2.
 - Mudança intencional dos prompts: regenerar as referências com `ATUALIZAR_PROMPTS=1 pytest tests/test_gemini_pipeline.py -k prompts` e explicar no commit.
 
-### [ ] P6 Prompt de geração: outras partes do corpo no campo
+Feito em 03/12/2026: a etapa 1 devolve `METAL_OBJECTS` (forma e posição de cada objeto, ou "none"), e a etapa 2 desenha cada um em branco puro (#FFFFFF), de bordas nítidas, mais claro que osso. O fecho do prompt agora diz para apagar unhas e reflexos, mas manter o metal. Referências dos prompts regeneradas.
+
+### [x] P6 Prompt de geração: outras partes do corpo no campo
 - Qualquer parte do corpo dentro do campo de luz deve aparecer no RX, mesmo que não seja a região do exame: dedos ou a mão de quem segura o paciente, a outra mão, o outro pé.
 - Exemplo do log, às 21:40: "right hand placed directly over the dorsal aspect of the left hand": as duas mãos sobrepostas devem aparecer.
 - Mesma regra de regenerar as referências dos prompts (P5).
+
+Feito em 03/12/2026: a etapa 1 devolve `OTHER_BODY_PARTS_IN_FIELD` (posição e o que cada parte sobrepõe), e a etapa 2 desenha cada parte com ossos e partes moles próprios, sobrepondo os ossos onde há sobreposição. As frases que falavam de "the limb" no fundo preto e no fecho passaram a falar de "the body parts", para o modelo não apagar a outra mão. Referências dos prompts regeneradas.
 
 ## Fora do escopo
 
