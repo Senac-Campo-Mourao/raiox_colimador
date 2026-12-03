@@ -1,5 +1,6 @@
 """Configurações ajustáveis do simulador."""
 
+import logging
 from pathlib import Path
 
 from raiox import pastas
@@ -20,6 +21,10 @@ else:
     PASTA_BASE = PASTA_RAIZ / "exames"
 CAMINHO_LOG = PASTA_DADOS / "raiox.log"  # usado só no programa instalado
 CAMINHO_PREFERENCIAS = PASTA_DADOS / "preferencias.json"  # câmera escolhida etc.
+# Foto inteira de cada captura (sem recorte), junto com o log e fora da pasta de exames:
+# serve para reproduzir falhas de detecção e montar fotos de teste. Tem a imagem do aluno.
+PASTA_FOTOS_INTEIRAS = PASTA_DADOS / "fotos_inteiras"
+FOTOS_INTEIRAS_MAX = 300  # guarda só as mais recentes (~100 MB em 720p)
 
 # Imagens que acompanham o programa (o PyInstaller as copia junto; veja instalador/raiox.spec)
 PASTA_RECURSOS = Path(__file__).resolve().parent / "recursos"
@@ -53,12 +58,26 @@ CAMINHO_CHAVE = PASTA_DADOS / "gemini_key.txt"
 MODELOS_VISAO = ["gemini-3.8-flash", "gemini-3.5-flash"]  # etapa 1: análise (texto)
 MODELOS_IMAGEM = ["gemini-3.1-flash-image", "gemini-3-pro-image"]  # etapa 2: gera a imagem
 TIMEOUT_GEMINI_MS = 180000
+# Qualidade do JPEG da foto inteira enviada à etapa 1 (o recorte vai em PNG para a etapa 2)
+QUALIDADE_JPEG_ETAPA_1 = 90
+# Tela de carregamento: depois deste tempo, avisa que a geração está demorando mais que o normal
+AVISO_DEMORA_S = 60
+
+# Tela de log ao vivo (botão discreto no rodapé ou Ctrl+Shift+L)
+LINHAS_LOG_TELA = 2000  # linhas guardadas em memória e mostradas na tela
+INTERVALO_LOG_MS = 500  # a tela busca linhas novas a cada intervalo
+NIVEL_LOG_TELA = logging.WARNING  # a tela mostra erros e avisos; o resto só em "Mostrar tudo"
 
 # Colimação (campo de luz)
 FATOR_LIMIAR_COLIMACAO = 0.80  # aumente se o recorte pegar coisas além do campo
 AREA_MIN_COLIMACAO = 0.02  # fração mínima da imagem
 AREA_MAX_COLIMACAO = 0.85  # fração máxima da imagem
 MARGEM_COLIMACAO = 0.015  # corta um pouco da borda difusa da luz
+# Forma: o campo de luz é um retângulo cheio. Manchas claras de outra forma (pessoa, sala,
+# janela, faixa de parede) são ignoradas. Nas fotos de teste, os campos preenchem 73% a 93%
+# do retângulo e têm lados na proporção de até 1,95.
+PREENCHIMENTO_MIN_COLIMACAO = 0.60  # área da mancha / área do menor retângulo que a contém
+PROPORCAO_MAX_COLIMACAO = 3.0  # lado maior / lado menor
 CORTE_SEM_ESPELHO = True  # a tela é espelhada; o recorte enviado sai na orientação real da câmera
 MOSTRAR_RETANGULO_COLIMACAO = True
 # Suavização do retângulo entre quadros (os dois pesos devem somar 1).
@@ -70,6 +89,9 @@ SUAVIZACAO_PESO_NOVO = 0.3
 BRILHO_MIN = 40  # média de cinza do recorte (0-255)
 BRILHO_MAX = 225
 NITIDEZ_MIN = 25.0  # variância do Laplaciano (menor = mais borrado)
+# Campo estourado: fração do recorte com pixels quase brancos (sem detalhe nenhum)
+NIVEL_ESTOURADO = 250  # cinza a partir do qual o pixel é considerado estourado
+ESTOURADO_MAX = 0.20  # acima desta fração, avisa que o campo está estourado
 
 # Área máxima de exibição do resultado
 LARGURA_MAX_PAINEL = 620

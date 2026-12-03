@@ -3,10 +3,11 @@
 import logging
 import queue
 import threading
+import time
 import tkinter as tk
 from datetime import datetime
 from pathlib import Path
-from tkinter import messagebox, simpledialog
+from tkinter import messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
 import cv2
@@ -19,11 +20,12 @@ from raiox import (
     config,
     exames,
     imagem,
+    log_ao_vivo,
     paciente,
     preferencias,
 )
 from raiox.gemini import cliente, pipeline
-from raiox.interface import icones, selecao_camera
+from raiox.interface import icones, janela_log, selecao_camera
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +63,15 @@ TEXTO_CREDITOS = (
     "Versão: vs.1.0.1"
 )
 COR_RODAPE = "#181818"
+COR_BOTAO_LOG = "#3a3a3a"  # quase da cor do rodapé: o botão de log é discreto de propósito
 TAMANHO_ICONE = 14  # px dos ícones desenhados (coração, café, engrenagem)
+COR_PAINEL_CARREGANDO = "#1e1e1e"
+
+
+def formatar_tempo(segundos):
+    """Formata segundos decorridos como ``m:ss`` (ex.: 75 -> ``1:15``)."""
+    minutos, resto = divmod(int(segundos), 60)
+    return f"{minutos}:{resto:02d}"
 
 
 class SistemaRaioX:
@@ -86,11 +96,16 @@ class SistemaRaioX:
         self.congelado = False
         self.processando = False
         self.after_id = None
+        self.inicio_geracao = None  # time.monotonic() da captura em processamento
+        self.cronometro_id = None  # after() que atualiza o tempo na tela de carregamento
         self.falhas_leitura = 0  # leituras seguidas sem imagem da câmera
         self.incidencia_var = tk.StringVar(value="1")
         self.var_fratura = tk.BooleanVar(value=False)
         self.status_colimacao = tk.StringVar(value="Colimação: aguardando imagem...")
         self.status_processo = tk.StringVar(value="")
+        self.var_etapa = tk.StringVar(value="")  # tela de carregamento
+        self.var_tempo = tk.StringVar(value="")
+        self.var_demora = tk.StringVar(value="")
 
         # Seleção de exame por busca
         self.var_busca = tk.StringVar()
@@ -102,12 +117,14 @@ class SistemaRaioX:
         self.indice_camera = camera.indice_preferido()
         self._logo = None  # referências das imagens do Tkinter (senão somem da tela)
         self._icone = None
+        self.janela_log = None
 
         self.definir_icone()
         self.criar_interface()
         self.verificar_fila_resultado()
         self.iniciar_camera()
         self.root.after(300, self.verificar_chave_inicial)
+        self.root.bind("<Control-Shift-L>", lambda _evento: self.abrir_log())
 
     # ------------------------------------------------------------------
     # Logotipo
@@ -347,6 +364,54 @@ class SistemaRaioX:
         self.area_video.pack(expand=True, fill=tk.BOTH)
         self.label_video = tk.Label(self.area_video, bg="black")
         self.label_video.pack(expand=True)
+        self.criar_painel_carregando()
+
+    def criar_painel_carregando(self):
+        """Painel "Gerando radiografia..." mostrado sobre o recorte durante a geração.
+
+        Fica oculto; ``mostrar_carregando`` o coloca no centro da área de vídeo.
+        """
+        estilo = {"bg": COR_PAINEL_CARREGANDO, "fg": "white"}
+        self.painel_carregando = tk.Frame(
+            self.area_video,
+            bg=COR_PAINEL_CARREGANDO,
+            padx=30,
+            pady=20,
+            highlightthickness=2,
+            highlightbackground=COR_LARANJA,
+        )
+        tk.Label(
+            self.painel_carregando,
+            text="Gerando radiografia...",
+            font=("Arial", 16, "bold"),
+            **estilo,
+        ).pack()
+        tk.Label(
+            self.painel_carregando,
+            textvariable=self.var_etapa,
+            font=("Arial", 11),
+            wraplength=360,
+            **estilo,
+        ).pack(pady=(8, 4))
+        self.barra_carregando = ttk.Progressbar(
+            self.painel_carregando, mode="indeterminate", length=300
+        )
+        self.barra_carregando.pack(pady=6)
+        tk.Label(
+            self.painel_carregando,
+            textvariable=self.var_tempo,
+            font=("Arial", 10),
+            bg=COR_PAINEL_CARREGANDO,
+            fg="#aaaaaa",
+        ).pack()
+        tk.Label(
+            self.painel_carregando,
+            textvariable=self.var_demora,
+            font=("Arial", 9),
+            wraplength=360,
+            bg=COR_PAINEL_CARREGANDO,
+            fg="#ffd166",
+        ).pack(pady=(4, 0))
 
     def criar_cabecalho(self):
         """Faixa branca no topo com o logotipo e o nome do programa."""
@@ -399,6 +464,38 @@ class SistemaRaioX:
             activeforeground="white",
         )
         self.btn_creditos.pack(side=tk.LEFT)
+
+        # Discreto de propósito (como o da câmera): o log é para o professor, não para o aluno.
+        # Fica no canto direito, quase da cor do rodapé, e acende ao passar o mouse.
+        self.btn_log = tk.Button(
+            rodape,
+            text="log",
+            command=self.abrir_log,
+            bg=COR_RODAPE,
+            fg=COR_BOTAO_LOG,
+            font=("Arial", 8),
+            bd=0,
+            relief=tk.FLAT,
+            overrelief=tk.FLAT,
+            highlightthickness=0,
+            cursor="hand2",
+            activebackground=COR_RODAPE,
+            activeforeground="white",
+        )
+        # place, e não pack, para não deslocar os créditos centralizados
+        self.btn_log.place(relx=1.0, rely=0.5, anchor="e", x=-8)
+        self.btn_log.bind("<Enter>", lambda _e: self.btn_log.configure(fg="#888888"))
+        self.btn_log.bind("<Leave>", lambda _e: self.btn_log.configure(fg=COR_BOTAO_LOG))
+
+    def abrir_log(self):
+        """Abre a janela do log ao vivo (ou traz para a frente a que já está aberta)."""
+        if self.janela_log is not None and self.janela_log.winfo_exists():
+            self.janela_log.deiconify()
+            self.janela_log.lift()
+        else:
+            self.janela_log = janela_log.JanelaLog(self.root, log_ao_vivo.MEMORIA)
+            logger.info("Janela de log aberta")
+        return self.janela_log
 
     def mostrar_creditos(self):
         """Mostra os créditos dos alunos e a composição dos squads."""
@@ -658,37 +755,95 @@ class SistemaRaioX:
         self.btn_voltar.configure(state=tk.DISABLED)
 
     # ------------------------------------------------------------------
+    # Tela de carregamento
+    # ------------------------------------------------------------------
+    def mostrar_carregando(self):
+        """Mostra o painel de carregamento e começa a contar o tempo."""
+        self.inicio_geracao = time.monotonic()
+        self.var_etapa.set("Preparando...")
+        self.var_demora.set("")
+        self.painel_carregando.place(relx=0.5, rely=0.5, anchor="center")
+        self.painel_carregando.lift()
+        self.barra_carregando.start(15)
+        self.atualizar_cronometro()
+
+    def ocultar_carregando(self):
+        """Esconde o painel de carregamento e para o cronômetro."""
+        if self.cronometro_id is not None:
+            self.root.after_cancel(self.cronometro_id)
+            self.cronometro_id = None
+        self.barra_carregando.stop()
+        self.painel_carregando.place_forget()
+        self.inicio_geracao = None
+
+    def atualizar_cronometro(self):
+        """Mostra o tempo decorrido (a cada 1 s) e avisa quando passa do normal."""
+        decorrido = time.monotonic() - self.inicio_geracao
+        self.var_tempo.set(f"Tempo decorrido: {formatar_tempo(decorrido)}")
+        if decorrido >= config.AVISO_DEMORA_S:
+            limite = formatar_tempo(config.TIMEOUT_GEMINI_MS / 1000)
+            self.var_demora.set(
+                "Está demorando mais que o normal (15 a 30 s). "
+                f"Cada modelo tem até {limite} para responder; depois, o reserva é usado."
+            )
+        self.cronometro_id = self.root.after(1000, self.atualizar_cronometro)
+
+    # ------------------------------------------------------------------
     # Geração da radiografia (thread -> fila -> interface)
     # ------------------------------------------------------------------
-    def gerar_em_segundo_plano(self, arq_corte, arq_rx, arq_laudo, com_fratura):
-        """Gera a radiografia e o laudo numa thread; o resultado vai para a fila."""
+    def gerar_em_segundo_plano(self, arq_corte, arq_rx, arq_laudo, com_fratura, foto_inteira):
+        """Gera a radiografia e o laudo numa thread; etapas e resultado vão para a fila.
+
+        ``foto_inteira`` (JPEG em bytes, orientação real) vai para a etapa 1; o recorte
+        ``arq_corte``, para a etapa 2.
+
+        Mensagens da fila: ``("etapa", texto)`` durante a geração e
+        ``("fim", ok, mensagem, arq_rx, arq_laudo)`` no final.
+        """
+
+        def avisar_etapa(texto):
+            """Repassa a etapa para a interface (roda na thread de geração)."""
+            logger.info("%s", texto)
+            self.fila_resultado.put(("etapa", texto))
 
         def tarefa():
             """Executa o pipeline e grava o laudo, sem tocar na interface."""
             try:
                 analise = pipeline.gerar_radiografia_simulada(
-                    str(arq_corte), str(arq_rx), com_fratura=com_fratura, mime_type="image/png"
+                    str(arq_corte),
+                    str(arq_rx),
+                    com_fratura=com_fratura,
+                    mime_type="image/png",
+                    ao_progresso=avisar_etapa,
+                    foto_inteira=foto_inteira,
                 )
                 laudo = armazenamento.montar_laudo(com_fratura, analise, datetime.now())
                 Path(arq_laudo).write_text(laudo, encoding="utf-8")
-                self.fila_resultado.put((True, "OK", arq_rx, arq_laudo))
+                self.fila_resultado.put(("fim", True, "OK", arq_rx, arq_laudo))
             except Exception as erro:  # a thread nunca pode morrer sem avisar a interface
                 logger.exception("Falha ao gerar a radiografia")
-                self.fila_resultado.put((False, str(erro), arq_rx, arq_laudo))
+                self.fila_resultado.put(("fim", False, str(erro), arq_rx, arq_laudo))
 
         threading.Thread(target=tarefa, daemon=True).start()
 
     def verificar_fila_resultado(self):
-        """Mostra o resultado da geração quando ele chega (verifica a cada 300 ms)."""
+        """Mostra a etapa e o resultado da geração quando chegam (verifica a cada 300 ms)."""
         try:
             while True:
-                ok, msg, arq_rx, arq_laudo = self.fila_resultado.get_nowait()
+                tipo, *dados = self.fila_resultado.get_nowait()
+                if tipo == "etapa":
+                    self.var_etapa.set(dados[0])
+                    continue
+                ok, msg, arq_rx, arq_laudo = dados
                 self.processando = False
+                duracao = time.monotonic() - self.inicio_geracao if self.inicio_geracao else 0
+                self.ocultar_carregando()
                 if ok:
+                    logger.info("Radiografia gerada em %s", formatar_tempo(duracao))
                     radiografia = cv2.imread(str(arq_rx))
                     if radiografia is not None:
                         self.mostrar_imagem(self.ajustar_a_area(radiografia))
-                    self.status_processo.set("Radiografia gerada.")
+                    self.status_processo.set(f"Radiografia gerada em {formatar_tempo(duracao)}.")
                     self.btn_voltar.configure(state=tk.NORMAL)
                 else:
                     self.status_processo.set("")
@@ -711,11 +866,13 @@ class SistemaRaioX:
         # 1) Captura da fotografia (neste instante) e 2) verificação
         frame = self.frame_cru.copy()
         rect = self.rect_colimacao
+        self._guardar_foto_inteira(frame, rect)  # antes da verificação: guarda também as falhas
         if not self._imagem_aceita(frame, rect):
             return
 
-        # 3) Ajuste da fotografia (iluminação e qualidade) e 4) recorte
-        corte = imagem.preparar_recorte(frame, rect)
+        # 3) Ajuste da fotografia (iluminação e qualidade) e 4) recorte.
+        # A foto inteira vai para a etapa 1 (análise); o recorte, para a etapa 2 (imagem).
+        inteira, corte = imagem.preparar_fotos(frame, rect)
 
         self.atualizar_hora()
         com_fratura = self.var_fratura.get()
@@ -736,8 +893,15 @@ class SistemaRaioX:
         if cliente.gemini_configurado():
             self.processando = True
             self.btn_voltar.configure(state=tk.DISABLED)
-            self.status_processo.set("Gerando radiografia... (pode levar alguns segundos)")
-            self.gerar_em_segundo_plano(arquivos.corte, arquivos.rx, arquivos.laudo, com_fratura)
+            self.status_processo.set("Gerando radiografia... aguarde.")
+            self.mostrar_carregando()
+            self.gerar_em_segundo_plano(
+                arquivos.corte,
+                arquivos.rx,
+                arquivos.laudo,
+                com_fratura,
+                imagem.codificar_jpeg(inteira),
+            )
         else:
             self._avisar_gemini_nao_configurado(arquivos.corte)
 
@@ -754,6 +918,29 @@ class SistemaRaioX:
             )
             return False
         return True
+
+    def _guardar_foto_inteira(self, frame, rect):
+        """Grava a foto inteira, junto com o log, para reproduzir falhas de detecção.
+
+        Grava na orientação real da câmera (como as fotos de ``tests/dados/fotos``). Uma falha
+        aqui só vai para o log: nunca impede a captura.
+        """
+        caminho = armazenamento.caminho_foto_inteira(self.entry_nome.get(), datetime.now())
+        try:
+            caminho.parent.mkdir(parents=True, exist_ok=True)
+            if not cv2.imwrite(str(caminho), cv2.flip(frame, 1)):
+                raise OSError("cv2.imwrite não gravou o arquivo")
+            armazenamento.limitar_fotos_inteiras(config.FOTOS_INTEIRAS_MAX)
+        except OSError as erro:
+            logger.warning("Foto inteira não gravada em %s: %s", caminho, erro)
+            return
+        logger.info(
+            "Foto inteira salva em %s (%dx%d; campo no preview espelhado: %s)",
+            caminho,
+            frame.shape[1],
+            frame.shape[0],
+            rect,
+        )
 
     def _imagem_aceita(self, frame, rect):
         """Verifica a foto; recusa erros fatais e pergunta ao usuário se houver avisos."""
@@ -854,5 +1041,8 @@ class SistemaRaioX:
     # ------------------------------------------------------------------
     def fechar(self):
         """Para o laço de vídeo, libera a câmera e fecha a janela."""
+        if self.cronometro_id is not None:
+            self.root.after_cancel(self.cronometro_id)
+            self.cronometro_id = None
         self.parar_camera()
         self.root.destroy()

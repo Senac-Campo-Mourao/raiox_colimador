@@ -13,6 +13,7 @@ Antes de alterar o código, leia os arquivos da pasta [`context/`](context/):
 - [`context/fluxograma.md`](context/fluxograma.md): módulos, fluxo completo do programa (da câmera ao RX gerado) com as funções envolvidas, arquivos de saída, threads, logging e limitações conhecidas.
 - [`context/boas_praticas_python.md`](context/boas_praticas_python.md): regras de estilo, nomenclatura, imports, documentação, erros/logs e testes que todo código novo ou alterado deve seguir.
 - [`context/plano_refatoracao.md`](context/plano_refatoracao.md): histórico da refatoração para o pacote `raiox/` e a lista de mudanças de funcionalidade pendentes (seção "Fora do escopo").
+- [`context/p4_colimacao.md`](context/p4_colimacao.md): diagnóstico da detecção do campo de luz, a câmera usada (Aitek 720p presa ao colimador, distâncias por exame), o que foi feito na P4 e as tarefas que faltam (gabarito, resolução, `ANATOMY_VISIBLE`).
 - [`context/instalador.md`](context/instalador.md): instalador do Windows (PyInstaller + Inno Setup + GitHub Actions), pastas do programa instalado, chave digitada na primeira abertura e como gerar uma versão.
 
 Ao adicionar documentação de contexto (decisões, requisitos, protocolos radiológicos, prompts), crie o arquivo em `context/` e liste-o acima.
@@ -27,11 +28,13 @@ Ao adicionar documentação de contexto (decisões, requisitos, protocolos radio
 | `raiox/gemini/prompts.py` | Textos dos prompts do Gemini |
 | `raiox/interface/app.py` | Janela Tkinter; só interface e orquestração, sem regra de negócio |
 | `raiox/pastas.py` | Pastas do usuário (Documentos, `%APPDATA%`) usadas pelo programa instalado |
+| `raiox/log_ao_vivo.py` | Últimas linhas do log em memória, para a janela de log ao vivo (`raiox/interface/janela_log.py`) |
 | `raiox/preferencias.py` | Preferências guardadas entre aberturas (câmera escolhida) |
 | `raiox/recursos/` | Imagens do programa (logotipo do Senac PR). Copiadas para o executável pelo `instalador/raiox.spec` |
 | `instalador/` | Configuração do PyInstaller (`raiox.spec`) e do Inno Setup (`raiox.iss`); veja [`context/instalador.md`](context/instalador.md) |
 | `.github/workflows/` | Workflow que gera o instalador do Windows |
-| `tests/` | Testes (`pytest`). `tests/dados/fotos/` tem fotos reais do colimador; `tests/dados/esperado/` tem as referências |
+| `tests/` | Testes (`pytest`). `tests/dados/fotos/` tem fotos reais do colimador; `tests/dados/esperado/` tem as referências, inclusive o gabarito do campo de luz (`gabarito_colimacao.json`, medido por IoU em `tests/gabarito.py`) |
+| `tests/ferramentas/` | Ferramentas manuais (não são testes): marcar o gabarito com o mouse e gerar o relatório de acerto da detecção; veja [`context/p4_colimacao.md`](context/p4_colimacao.md) |
 | `context/` | Documentação de contexto para agentes |
 | `exames/` | Saída gerada em tempo de execução (`<paciente>/<data>/`). Não editar manualmente. No programa instalado fica em `Documentos\RaioX\exames` |
 | `gemini_key.txt` | Chave da API Gemini. **Segredo: nunca ler, exibir, copiar ou versionar**. No programa instalado fica em `%APPDATA%\RaioX` |
@@ -66,7 +69,8 @@ O instalador do Windows é gerado pelo GitHub Actions ao publicar uma tag `v*`; 
 - Regra de negócio fica fora de `raiox/interface/`, em funções puras testáveis. A interface só lê campos, mostra diálogos e chama essas funções.
 - A interface Tkinter só pode ser alterada na thread principal. Trabalho demorado (chamadas ao Gemini) roda em thread e devolve o resultado por `fila_resultado`.
 - O retângulo verde de colimação aparece só no preview e nunca entra nos arquivos salvos.
-- O preview é espelhado. O recorte salvo e enviado ao Gemini volta à orientação real (`CORTE_SEM_ESPELHO`). Preserve isso: a lateralidade (marcador R/L) depende dela.
+- O preview é espelhado. As fotos salvas e enviadas ao Gemini voltam à orientação real (`CORTE_SEM_ESPELHO`). Preserve isso: a lateralidade (marcador R/L) depende dela.
+- A etapa 1 do Gemini (análise) recebe a **foto inteira** da câmera, para ver o campo no contexto. A etapa 2 (imagem) recebe **só o recorte** do campo de luz (`imagem.preparar_fotos`). A análise descreve posições em relação às bordas do campo, que na etapa 2 são as bordas da imagem.
 - Os modelos Gemini ficam em listas com fallback (`MODELOS_VISAO`, `MODELOS_IMAGEM`). Ao trocar um modelo, mantenha pelo menos uma alternativa.
 - Use `logging` (`logger = logging.getLogger(__name__)`), não `print`. A exceção é o `--testar`, cuja saída é o próprio relatório.
 

@@ -38,6 +38,38 @@ def test_campo_grande_demais_nao_e_aceito():
     assert colimacao.detectar_colimacao(quadro_sintetico((0, 0, 640, 470))) is None
 
 
+def _desenhar_l(quadro, luz=230):
+    """Desenha uma mancha clara em forma de L (como uma pessoa ou parede iluminada)."""
+    quadro[40:440, 380:440] = luz
+    quadro[380:440, 380:620] = luz
+    return quadro
+
+
+def test_mancha_que_nao_e_retangulo_e_ignorada():
+    quadro = _desenhar_l(quadro_sintetico(None))
+    assert colimacao.detectar_colimacao(quadro) is None
+
+
+def test_faixa_alongada_e_ignorada():
+    """Uma faixa clara (borda de janela, rodapé iluminado) não é campo de luz."""
+    assert colimacao.detectar_colimacao(quadro_sintetico((20, 200, 600, 60))) is None
+
+
+def test_acha_o_campo_mesmo_com_mancha_maior_de_outra_forma():
+    """A sala iluminada é maior, mas o campo retangular menor é o escolhido."""
+    quadro = _desenhar_l(quadro_sintetico((60, 80, 200, 150)))
+    x, y, w, h = colimacao.detectar_colimacao(quadro)
+    assert abs(x - 60) < 10 and abs(y - 80) < 10
+    assert abs(w - 200) < 15 and abs(h - 150) < 15
+
+
+def test_campo_girado_e_aceito():
+    quadro = quadro_sintetico(None)
+    caixa = cv2.boxPoints(((320, 240), (220, 150), 20)).astype(np.int32)
+    cv2.fillPoly(quadro, [caixa], (230, 230, 230))
+    assert colimacao.detectar_colimacao(quadro) is not None
+
+
 @pytest.mark.parametrize("nome", fotos_de_teste())
 def test_deteccao_nas_fotos_reais_igual_a_referencia(nome):
     esperado = ESPERADO_COLIMACAO[nome]
@@ -70,9 +102,26 @@ def test_imagem_escura_gera_aviso():
     assert avisos == ["Imagem muito escura (brilho 25)."]
 
 
-def test_imagem_estourada_gera_aviso():
-    _, avisos = imagem.verificar_imagem(_quadro_texturizado(235), (0, 0, 200, 200))
-    assert avisos == ["Imagem muito clara/estourada (brilho 235)."]
+def test_imagem_muito_clara_gera_aviso():
+    _, avisos = imagem.verificar_imagem(_quadro_texturizado(228), (0, 0, 200, 200))
+    assert avisos == ["Imagem muito clara/estourada (brilho 228)."]
+
+
+def test_campo_estourado_gera_aviso():
+    """Metade do recorte branco (sem detalhe), mesmo com brilho médio aceitável."""
+    quadro = _quadro_texturizado(128)
+    quadro[:100] = 255
+    _, avisos = imagem.verificar_imagem(quadro, (0, 0, 200, 200))
+    assert avisos == [
+        "Campo de luz estourado: 50% do recorte está branco, sem detalhe. "
+        "Diminua a luz da sala ou a intensidade da luz do colimador."
+    ]
+
+
+def test_poucos_pixels_brancos_nao_geram_aviso():
+    quadro = _quadro_texturizado(128)
+    quadro[:30] = 255  # 15%, abaixo de config.ESTOURADO_MAX
+    assert imagem.verificar_imagem(quadro, (0, 0, 200, 200)) == (None, [])
 
 
 def test_imagem_lisa_gera_aviso_de_desfoque():
@@ -218,3 +267,26 @@ def test_ajustar_ao_painel_com_limites_dados():
 def test_ajustar_ao_painel_nao_amplia():
     pequena = np.zeros((100, 80, 3), dtype=np.uint8)
     assert imagem.ajustar_ao_painel(pequena, 1000, 1000).shape == (100, 80, 3)
+
+
+def test_preparar_fotos_devolve_a_inteira_e_o_recorte_sem_espelho():
+    quadro = ler_foto("mao.jpeg")  # espelhado, como na interface
+    retangulo = colimacao.detectar_colimacao(quadro)
+    inteira, corte = imagem.preparar_fotos(quadro, retangulo)
+
+    assert inteira.shape == quadro.shape
+    assert np.array_equal(inteira, cv2.flip(imagem.ajustar_foto(quadro), 1))
+    assert np.array_equal(corte, imagem.preparar_recorte(quadro, retangulo))
+    # O recorte é o pedaço da foto inteira onde está o campo (com x espelhado)
+    x, y, w, h = retangulo
+    x = quadro.shape[1] - x - w
+    assert np.array_equal(inteira[y : y + h, x : x + w], corte)
+
+
+def test_codificar_jpeg_volta_a_mesma_imagem():
+    original = ler_foto("mao.jpeg")
+    dados = imagem.codificar_jpeg(original)
+    assert dados[:2] == b"\xff\xd8"  # assinatura do JPEG
+    decodificada = cv2.imdecode(np.frombuffer(dados, np.uint8), cv2.IMREAD_COLOR)
+    assert decodificada.shape == original.shape
+    assert np.abs(decodificada.astype(int) - original.astype(int)).mean() < 3

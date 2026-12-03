@@ -16,6 +16,7 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
 | `raiox/camera.py` | Abertura da câmera, busca das câmeras disponíveis e câmera preferida, sem Tkinter |
 | `raiox/colimacao.py` | Detecção, suavização e recorte do campo de luz |
 | `raiox/imagem.py` | Verificação, ajuste e preparação do recorte da foto |
+| `raiox/log_ao_vivo.py` | `MemoriaLog`: handler que guarda as últimas linhas do log para a tela de log ao vivo |
 | `raiox/armazenamento.py` | Caminhos dos arquivos do exame, texto do laudo, abrir pasta |
 | `raiox/gemini/cliente.py` | Chave, cliente, troca de modelo e leitura das respostas |
 | `raiox/gemini/prompts.py` | Textos dos prompts das etapas 1 e 2 |
@@ -23,6 +24,7 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
 | `raiox/gemini/diagnostico.py` | `--testar` |
 | `raiox/interface/app.py` | `SistemaRaioX`: janela Tkinter (cabeçalho com logotipo, painel de dados, vídeo com barra de botões, rodapé com créditos e composição dos squads); só interface e orquestração |
 | `raiox/interface/selecao_camera.py` | Janela de escolha da câmera, com miniaturas (botão ⚙ Câmera) |
+| `raiox/interface/janela_log.py` | Janela do log ao vivo (botão discreto "log" no rodapé ou Ctrl+Shift+L) |
 | `raiox/interface/icones.py` | Ícones desenhados com o Pillow (coração e café do rodapé, engrenagem do botão Câmera), porque emojis e ⚙ não aparecem em todas as fontes |
 | `raiox/recursos/` | Imagens do programa (`logo_senac_pr.png`) |
 
@@ -51,8 +53,9 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
              │ LOOP DE VÍDEO a cada 20 ms (app.atualizar_video)    │
              │  lê quadro → espelha (flip) → guarda frame_cru      │
              │  colimacao.detectar_colimacao(): limiar no          │
-             │  percentil 99, morfologia, maior contorno, área     │
-             │  2%–85%, margem de 1,5%                             │
+             │  percentil 99, morfologia, maior contorno com área  │
+             │  2%–85% e forma de campo (forma_de_campo: preenche  │
+             │  ≥60% do retângulo, lados até 3:1), margem de 1,5%  │
              │  colimacao.suavizar_retangulo(): 0,7 anterior +     │
              │  0,3 novo; retângulo verde só no preview            │
              └──────────────────────────┬──────────────────────────┘
@@ -71,17 +74,24 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
                          └──────────────┬──────────────┘
                                         │ sim
                          ┌──────────────▼──────────────┐
+                         │ app._guardar_foto_inteira():│
+                         │ foto inteira, sem espelho,  │
+                         │ em PASTA_FOTOS_INTEIRAS     │
+                         └──────────────┬──────────────┘
+                         ┌──────────────▼──────────────┐
                          │ app._imagem_aceita():       │
                          │ imagem.verificar_imagem()   │
                          │ campo de luz detectado?     │──não──► erro, volta ao loop
-                         │ brilho 40–225 e nitidez ≥25?│──não──► "Continuar mesmo assim?"
+                         │ brilho 40–225, nitidez ≥25, │──não──► "Continuar mesmo assim?"
+                         │ estourado (≥250) ≤ 20%?     │
                          └──────────────┬──────────────┘            │ não → volta ao loop
                                         │ sim / continuar ◄─────────┘
                          ┌──────────────▼──────────────┐
-                         │ imagem.preparar_recorte():  │
+                         │ imagem.preparar_fotos():    │
                          │ ajustar_foto (gama + CLAHE  │
-                         │ + denoise) → recortar →     │
-                         │ desfaz espelho              │
+                         │ + denoise) uma vez → foto   │
+                         │ inteira e recorte, os dois  │
+                         │ sem espelho                 │
                          │ armazenamento.caminhos_do_  │
                          │ exame() → app._gravar_      │
                          │ recorte(): _CORTE.png       │
@@ -94,21 +104,30 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
                          └──────────────┬──────────────┘          configurado)
                                         │ sim → thread em 2º plano
                                         │ (app.gerar_em_segundo_plano)
+                                        │ app.mostrar_carregando(): painel
+                                        │ "Gerando radiografia..." sobre o
+                                        │ recorte, com etapa, barra e tempo
              ┌──────────────────────────▼──────────────────────────┐
              │ pipeline.gerar_radiografia_simulada()               │
              │                                                     │
              │ ETAPA 1: pipeline.analisar_posicionamento()         │
              │  MODELOS_VISAO (gemini-3.8-flash, texto)            │
              │  prompts.montar_prompt_etapa_1 + SISTEMA_ETAPA_1    │
+             │  FOTO INTEIRA (JPEG, imagem.codificar_jpeg): vê o   │
+             │  campo no contexto (centralização, colimação)       │
              │  foto → BODY_PART_AND_SIDE, ACTUAL_PROJECTION_AND_  │
              │  ROTATION, BONE_OVERLAP_AND_GEOMETRY, COLLIMATION_  │
-             │  CUTOFFS, MARKER, PATHOLOGY_MODE (+ fratura)        │
+             │  CUTOFFS, METAL_OBJECTS, OTHER_BODY_PARTS_IN_FIELD, │
+             │  MARKER, PATHOLOGY_MODE (+ fratura)                 │
              │                                                     │
              │ ETAPA 2: pipeline.gerar_imagem()                    │
              │  MODELOS_IMAGEM (gemini-3.1-flash-image)            │
              │  prompts.montar_prompt_etapa_2(análise, fratura)    │
-             │  foto + análise → radiografia DR: fundo preto,      │
-             │  ossos brancos, mesma pose e erros, marcador R/L    │
+             │  RECORTE (_CORTE.png) + análise → radiografia DR:   │
+             │  fundo preto,                                       │
+             │  ossos brancos, mesma pose e erros, marcador R/L,   │
+             │  metal em branco puro e todas as partes do corpo    │
+             │  que estão no campo (erros de preparo do paciente)  │
              │                                                     │
              │ cliente.com_reserva(): tenta cada modelo da lista,  │
              │ com 1 repetição após 4 s em caso de 503             │
@@ -140,15 +159,21 @@ Cada captura grava em `<PASTA_BASE>/<nome_paciente>/<AAAA-MM-DD>/` (`armazenamen
 | `..._RX.png` | Radiografia simulada gerada pelo Gemini |
 | `..._LAUDO.txt` | `FRATURA: SIM/NAO`, data/hora e a análise da etapa 1 (gabarito) |
 
+Fora da pasta de exames, junto com o log (`config.PASTA_FOTOS_INTEIRAS`: `%APPDATA%\RaioX\fotos_inteiras` no programa instalado, `fotos_inteiras/` no repositório, ignorada pelo git), cada clique em capturar grava a foto inteira da câmera: `<AAAA-MM-DD>_<hhmmss>_<nome>.jpg`. Ela fica na orientação real (sem espelho), como as fotos de `tests/dados/fotos/`, e é gravada antes da verificação, inclusive quando o campo não é detectado. O log registra o caminho, a resolução e o retângulo detectado. Servem para reproduzir falhas de detecção e montar novos casos de teste. Só as `config.FOTOS_INTEIRAS_MAX` mais recentes são guardadas (`armazenamento.limitar_fotos_inteiras`). Elas têm a imagem do aluno: não publique.
+
 ## Threads e concorrência
 
 - A interface Tkinter roda na thread principal.
 - A chamada ao Gemini roda em uma thread `daemon`. Ela não toca na interface: devolve o resultado por `queue.Queue` (`fila_resultado`), que a thread principal consome com `root.after(300, ...)`.
-- `self.processando` impede uma segunda captura enquanto a geração está em andamento.
+- A fila leva dois tipos de mensagem: `("etapa", texto)`, enviada pelo `ao_progresso` de `pipeline.gerar_radiografia_simulada` no início de cada etapa e a cada troca para um modelo reserva, e `("fim", ok, mensagem, arq_rx, arq_laudo)` no final.
+- Tela de carregamento: `app.mostrar_carregando()` coloca um painel sobre o recorte congelado, com a etapa atual (`pipeline.ETAPA_ANALISE`, `pipeline.ETAPA_IMAGEM`), uma barra indeterminada e o tempo decorrido (`app.atualizar_cronometro`, a cada 1 s). Depois de `config.AVISO_DEMORA_S` (60 s), avisa que está demorando mais que o normal. O painel some quando chega o `"fim"` (`app.ocultar_carregando`), com sucesso ou erro. O tempo total vai para o log e para a barra de status.
+- `self.processando` impede uma segunda captura (e a troca de câmera) enquanto a geração está em andamento.
 
 ## Logging
 
 `main()` configura o `logging` (nível INFO, saída no terminal; no programa instalado, também em `%APPDATA%\RaioX\raiox.log`, com rotação). Erros não tratados em callbacks do Tkinter vão para o log e aparecem num aviso (`erro_na_interface`). Ficam registrados: falhas de cada modelo Gemini (WARNING), a análise da etapa 1 e o caminho do RX salvo (INFO), erros no laço de vídeo e na geração (ERROR, com traceback). A chave nunca é registrada. O `--testar` continua usando `print`, porque a saída dele é o próprio relatório.
+
+**Log ao vivo:** `configurar_logging()` também liga `log_ao_vivo.MEMORIA`, que guarda as últimas `config.LINHAS_LOG_TELA` linhas de qualquer thread. A janela `janela_log.JanelaLog` busca as linhas novas a cada `config.INTERVALO_LOG_MS`, na thread principal, colorindo avisos (amarelo) e erros (vermelho). Por padrão, mostra só erros e avisos (`config.NIVEL_LOG_TELA`) e conta quantos chegaram. A caixa "Mostrar tudo" inclui as mensagens informativas, inclusive as que chegaram antes de ser marcada, porque a janela guarda todas as linhas recebidas. Ela rola sozinha só se o usuário já estiver no fim. Também tem os botões "Copiar tudo" e "Abrir pasta do log"; o segundo funciona só no programa instalado, onde existe o `raiox.log`. A janela abre por um botão "log" quase invisível no canto direito do rodapé (acende ao passar o mouse) ou pelo atalho Ctrl+Shift+L. É discreto de propósito: o log é para o professor, não para o aluno. Já existindo, a janela é trazida para a frente em vez de abrir outra.
 
 ## Dados do paciente
 
@@ -162,6 +187,7 @@ Situação atual do código:
 
 ## Limitações conhecidas
 
-- **Campo de luz pequeno com fundo claro:** nas fotos de teste `cranio_ap`, `cranio_pa` e `cervical_ap` (`tests/dados/fotos/`), a detecção não encontra o campo. O limiar é 80% do percentil 99 do brilho; a camiseta branca e a parede clara passam do limiar junto com a luz, e a região detectada fica grande demais ou se funde com o fundo. Os testes registram esse comportamento como está; corrigir é uma mudança de funcionalidade.
+- **Campo de luz pequeno (crânio e cervical):** nas fotos de teste `cranio_ap`, `cranio_pa` e `cervical_ap` (`tests/dados/fotos/`), a detecção não encontra o campo. A máscara isola o campo corretamente, mas ele ocupa só 1,8% da foto, abaixo de `AREA_MIN_COLIMACAO` (2%). No `cranio_ap`, o rosto, mais escuro, ainda divide o campo em dois pedaços de 0,9%. Essas fotos não foram tiradas da posição do colimador. Com a câmera no colimador, a fração do campo na imagem praticamente não depende da distância (campo e câmera abrem a partir do mesmo ponto), e a estimativa para crânio a 1 m é de cerca de 6%. Ajustar a área mínima espera fotos reais da câmera (`fotos_inteiras`).
+- **O campo precisa ser a região mais clara:** o limiar é relativo ao percentil 99. Se uma janela ou parede for mais clara que o campo, o campo pode sumir do limiar. O filtro de forma (`colimacao.forma_de_campo`) impede que uma mancha irregular vire "campo", mas não recupera um campo mais escuro que o fundo.
 - **Nitidez nas fotos de coluna lombar:** as quatro fotos de lombar geram o aviso "possivelmente desfocada" (nitidez 4–10, limite 25). O campo de luz sobre a roupa lisa tem pouca textura; o limite pode precisar de ajuste.
 - **Câmera no Windows (DirectShow trava):** num Windows 10 do laboratório, o `--testar-camera` mostrou que a webcam funciona pelo Media Foundation (imagem em ~1,4 s) e que o DirectShow trava na leitura da primeira imagem, desligando a câmera. Por isso `camera._backends()` tenta o Media Foundation primeiro, e uma câmera que abriu por um backend nunca é tentada por outro, nem quando a imagem vem preta. A resolução não é mais pedida por padrão (`config.CAMERA_RESOLUCAO = None`), porque pedir outra reinicia a transmissão. No `--testar-camera`, uma sondagem travada é encerrada com `taskkill /T` (árvore de processos): o `python.exe` do `.venv` no Windows é um lançador, e matar só ele deixava o filho travado segurando a câmera, o que fazia todas as aberturas seguintes darem "não abriu".

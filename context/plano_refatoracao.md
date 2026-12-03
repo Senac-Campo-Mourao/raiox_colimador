@@ -214,6 +214,83 @@ Mudanças de funcionalidade feitas depois da Fase 3, a pedido do usuário:
 3. Fazer o merge de `refatoracao` em `main` (hoje o `main` não tem nada do pacote `raiox/`).
 4. Opcional: ícone `.ico` do executável a partir do logotipo.
 
+## Tarefas pendentes (pedidas em 02/12/2026)
+
+Levantadas depois do uso no laboratório em 02/12/2026, a partir do `raiox.log` do programa instalado (Windows 10). Cada uma é uma mudança de funcionalidade, com tarefa e commit próprios.
+
+### [ ] P1 Descobrir se o travamento depois da foto é da câmera ou do programa
+O que o log de 02/12 mostra:
+- "A câmera parou de enviar imagem" apareceu 17 vezes. Em 8 delas, foi de 35 s a 2 min depois de um RX salvo (ex.: RX às 20:16:29, parada às 20:17:29). Nas outras, aconteceu sem nenhuma captura, de 10 a 30 s depois de abrir o programa (20:57:14 → 20:57:42; 21:30:32 → 21:30:43). Então a parada **não depende só da foto**.
+- Depois da parada, procurar de novo dá "não abriu" em todas as câmeras e backends: a webcam continua presa. Só volta ao fechar e abrir o programa.
+- Duas cópias do programa abertas ao mesmo tempo (21:23:31/21:23:32, 21:47:58/21:47:58, 20:12:14 duplicado): a segunda dá "abriu, mas nenhuma leitura deu certo". Provável clique duplo no atalho.
+- Às 21:37:42, o `gemini-3.8-flash` ficou 3 min sem responder até o timeout (`TIMEOUT_GEMINI_MS = 180000`). O reserva respondeu, mas o programa foi reaberto às 21:41:03, antes de salvar o RX. Para o usuário, isso também parece um travamento.
+
+Passos:
+- Registrar no log o momento da foto, o fim do processamento e o tempo de cada leitura da câmera (`read()` lento ou falho), para separar "a janela congelou" de "a câmera parou".
+- Testar a webcam sozinha por 10 min com outro programa (Câmera do Windows) e com um script só de leitura, sem Gemini.
+- Verificar economia de energia do USB (Gerenciador de Dispositivos → Hubs USB → "Permitir que o computador desligue este dispositivo").
+- Impedir duas cópias abertas ao mesmo tempo (mutex no Windows) ou avisar quando a câmera já está em uso.
+- Avaliar um timeout menor para a etapa 1 (3 min é muito tempo parado).
+
+### [x] P2 Tela de carregamento depois da foto
+- Depois de clicar em capturar, mostrar uma tela ou um painel de "Gerando radiografia..." até o RX aparecer. Hoje a geração leva de 15 a 30 s, e até 3 min quando um modelo trava.
+- Mostrar a etapa atual (analisando posicionamento → gerando imagem) e o tempo decorrido. Bloquear nova captura enquanto isso.
+- Continua na thread de trabalho com `fila_resultado`; a interface só é alterada na thread principal.
+
+Feito em 03/12/2026: painel sobre o recorte congelado (`app.mostrar_carregando`) com a etapa, uma barra indeterminada, o tempo decorrido e um aviso depois de `config.AVISO_DEMORA_S`. O pipeline avisa as etapas por `ao_progresso`, inclusive quando passa para o modelo reserva. O tempo total da geração vai para o log, o que ajuda na P1. Veja "Threads e concorrência" em [fluxograma.md](fluxograma.md).
+
+### [x] P3 Tela de log ao vivo
+- Janela ou aba que mostra o log enquanto o programa roda (um `logging.Handler` que manda as linhas para uma fila lida pela interface com `after`).
+- Botões para copiar o log e abrir a pasta do `raiox.log`.
+- No programa instalado não existe terminal: é a única forma de ver o log sem procurar o arquivo em `%APPDATA%\RaioX`.
+- Não pode mostrar a chave (o log já não a registra).
+
+Feito em 03/12/2026: `log_ao_vivo.MemoriaLog` guarda as últimas linhas, e `interface/janela_log.py` as mostra ao vivo, com copiar e abrir a pasta. Por padrão, mostra só erros e avisos, com a contagem de cada um; "Mostrar tudo" inclui as mensagens informativas. Ela abre pelo botão "log", discreto, no canto direito do rodapé ou pelo Ctrl+Shift+L. Veja "Logging" em [fluxograma.md](fluxograma.md).
+
+### [ ] P4 Melhorar a captura da colimação
+Casos do log de 02/12 em que a análise não encontrou o campo de luz certo:
+- 20:54: "no collimated x-ray light field visible": o recorte pegou a sala e a pessoa.
+- 20:55: campo de luz acima da cabeça, na parede.
+- 21:26: "severe photographic overexposure": o recorte saiu estourado (branco), sem anatomia visível.
+- 21:55: campo vazio, sem paciente.
+
+Somar a isso as falhas conhecidas com fundo claro (`cranio_ap`, `cranio_pa`, `cervical_ap`) e o aviso de nitidez nas fotos de lombar (veja "Fora do escopo"). Ideias: ajustar a exposição da foto antes do recorte, recusar a captura quando o recorte está estourado ou sem campo de luz, e usar as fotos de 02/12 como novos casos de teste.
+
+Câmera: Aitek Webcam Intuitive (720p, foco fixo), presa ao colimador. A distância até a placa varia com o exame: tórax a 1,8 m, crânio e cervical a cerca de 1 m. Em 02/12 a câmera entregou 640×480 (o programa não pede resolução).
+
+Feito em 03/12/2026:
+- [x] Forma de campo: `colimacao.forma_de_campo` só aceita manchas que preenchem ≥60% do menor retângulo que as contém, com lados até 3:1. Testa da maior para a menor, então um campo menor é achado mesmo com a sala iluminada maior. Nenhum retângulo das 16 fotos de teste mudou.
+- [x] Campo estourado: `verificar_imagem` avisa quando mais de 20% do recorte tem cinza ≥250. O `joelho_perfil` passou a receber o aviso (34%); referência regenerada.
+- [x] Foto inteira de cada captura em `PASTA_FOTOS_INTEIRAS`, junto com o log (as 300 mais recentes).
+- [x] Corrigida a causa documentada da falha em crânio e cervical: campo pequeno demais (1,8% < 2%), não fundo claro.
+
+Falta:
+- [ ] Com a câmera: testar 1280×720 pelo Media Foundation e, se funcionar, oferecer a escolha da resolução.
+- [x] Gabarito das 16 fotos de teste medido por IoU (T1 em [p4_colimacao.md](p4_colimacao.md)); falta a conferência do usuário e acrescentar fotos reais da Aitek (de `fotos_inteiras`).
+- [ ] Área mínima e junção de pedaços (crânio), recalibradas com as fotos reais.
+- [ ] Etapa 1 devolver `ANATOMY_VISIBLE: NO` para campo vazio ou fora do paciente, sem gerar a imagem.
+
+### [x] P5 Prompt de geração: anéis e outros objetos de metal
+- Na etapa 2, objetos de metal visíveis na foto (anéis, relógios, pulseiras, brincos, colares, zíperes, botões de metal, piercings) devem aparecer no RX como imagens radiopacas (brancas, de bordas nítidas), na posição em que estão.
+- É um erro de preparo do paciente que o aluno precisa ver. A etapa 1 precisa listar esses objetos para a etapa 2.
+- Mudança intencional dos prompts: regenerar as referências com `ATUALIZAR_PROMPTS=1 pytest tests/test_gemini_pipeline.py -k prompts` e explicar no commit.
+
+Feito em 03/12/2026: a etapa 1 devolve `METAL_OBJECTS` (forma e posição de cada objeto, ou "none"), e a etapa 2 desenha cada um em branco puro (#FFFFFF), de bordas nítidas, mais claro que osso. O fecho do prompt agora diz para apagar unhas e reflexos, mas manter o metal. Referências dos prompts regeneradas.
+
+### [x] P6 Prompt de geração: outras partes do corpo no campo
+- Qualquer parte do corpo dentro do campo de luz deve aparecer no RX, mesmo que não seja a região do exame: dedos ou a mão de quem segura o paciente, a outra mão, o outro pé.
+- Exemplo do log, às 21:40: "right hand placed directly over the dorsal aspect of the left hand": as duas mãos sobrepostas devem aparecer.
+- Mesma regra de regenerar as referências dos prompts (P5).
+
+Feito em 03/12/2026: a etapa 1 devolve `OTHER_BODY_PARTS_IN_FIELD` (posição e o que cada parte sobrepõe), e a etapa 2 desenha cada parte com ossos e partes moles próprios, sobrepondo os ossos onde há sobreposição. As frases que falavam de "the limb" no fundo preto e no fecho passaram a falar de "the body parts", para o modelo não apagar a outra mão. Referências dos prompts regeneradas.
+
+### [ ] P7 Etapa 2 fiel à foto (trava de geometria)
+Caso de 03/12/2026 às 18:04: a foto (recorte) mostrava um rosto **de frente**, cortado no canto inferior esquerdo, com a parede ocupando o resto. A etapa 1 analisou certo ("frontal view", "light field absent"), mas a etapa 2 gerou um crânio **de perfil**, inteiro e centralizado, com outro modelo de óculos. O modelo de imagem desenhou a radiografia típica em vez de converter a foto.
+
+Feito em 03/12/2026: as regras da etapa 2 começam com uma "GEOMETRY LOCK". Ela pede uma conversão imagem a imagem, com o mesmo enquadramento, posição, tamanho e cortes nas bordas, e a mesma projeção vista pela câmera, nunca a projeção de livro. Pede também só a anatomia visível, sem completar nem recentralizar. A análise passa a servir só para identificar a anatomia, o metal e as outras partes do corpo; a geometria vem da foto. O termo "limb" foi trocado por "body part", porque o prompt vale para qualquer região. Referências dos prompts regeneradas.
+
+Falta validar com o Gemini real, recapturando o mesmo caso. Se o modelo ainda trocar a projeção, as próximas opções são: enviar a imagem antes do texto, encurtar o prompt ou preferir o `gemini-3-pro-image`, que segue melhor a imagem de entrada, porém é mais caro. Desta captura também vem um exemplo para a T4: sem campo de luz, a detecção aceitou a parede, e a etapa 1 percebeu ("light field absent").
+
 ## Fora do escopo
 
 Mudanças de funcionalidade, para depois da refatoração e em tarefas próprias:

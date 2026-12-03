@@ -50,6 +50,13 @@ def verificar_imagem(frame, rect):
     elif brilho > config.BRILHO_MAX:
         avisos.append(f"Imagem muito clara/estourada (brilho {brilho:.0f}).")
 
+    estourado = float((cinza >= config.NIVEL_ESTOURADO).mean())
+    if estourado > config.ESTOURADO_MAX:
+        avisos.append(
+            f"Campo de luz estourado: {estourado:.0%} do recorte está branco, sem detalhe. "
+            "Diminua a luz da sala ou a intensidade da luz do colimador."
+        )
+
     nitidez = float(cv2.Laplacian(cinza, cv2.CV_64F).var())
     if nitidez < config.NITIDEZ_MIN:
         avisos.append(f"Imagem possivelmente desfocada (nitidez {nitidez:.0f}).")
@@ -75,18 +82,41 @@ def ajustar_foto(frame):
     return cv2.fastNlMeansDenoisingColored(ajustada, None, 3, 3, 7, 21)
 
 
-def preparar_recorte(frame, rect):
-    """Ajusta a foto, recorta o campo de luz e desfaz o espelhamento da tela.
+def preparar_fotos(frame, rect):
+    """Ajusta a foto uma vez e devolve a foto inteira e o recorte do campo de luz.
+
+    A foto inteira vai para a etapa 1 do Gemini (análise); o recorte, para a etapa 2 (imagem).
 
     :param frame: Quadro da câmera como aparece na tela (espelhado).
-    :param rect: Retângulo ``(x, y, w, h)`` do campo de luz.
-    :return: Recorte na orientação real da câmera (se ``config.CORTE_SEM_ESPELHO``).
+    :param rect: Retângulo ``(x, y, w, h)`` do campo de luz, nas coordenadas da tela.
+    :return: ``(inteira, corte)``, os dois na orientação real da câmera
+        (se ``config.CORTE_SEM_ESPELHO``).
     """
     ajustada = ajustar_foto(frame)
     corte = colimacao.recortar(ajustada, rect)
-    if config.CORTE_SEM_ESPELHO:
-        corte = cv2.flip(corte, 1)  # desfaz o espelhamento da tela
-    return corte
+    if config.CORTE_SEM_ESPELHO:  # desfaz o espelhamento da tela
+        ajustada = cv2.flip(ajustada, 1)
+        corte = cv2.flip(corte, 1)
+    return ajustada, corte
+
+
+def preparar_recorte(frame, rect):
+    """Ajusta a foto, recorta o campo de luz e desfaz o espelhamento (veja ``preparar_fotos``)."""
+    return preparar_fotos(frame, rect)[1]
+
+
+def codificar_jpeg(imagem, qualidade=None):
+    """Codifica uma imagem BGR em JPEG.
+
+    :param qualidade: 0 a 100; ``config.QUALIDADE_JPEG_ETAPA_1`` se omitida.
+    :return: Bytes do JPEG.
+    :raises ValueError: Se o OpenCV não conseguir codificar.
+    """
+    qualidade = config.QUALIDADE_JPEG_ETAPA_1 if qualidade is None else qualidade
+    ok, dados = cv2.imencode(".jpg", imagem, [cv2.IMWRITE_JPEG_QUALITY, qualidade])
+    if not ok:
+        raise ValueError("Não foi possível codificar a foto em JPEG.")
+    return dados.tobytes()
 
 
 def preparar_logo(caminho, altura):

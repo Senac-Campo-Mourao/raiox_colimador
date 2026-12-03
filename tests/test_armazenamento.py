@@ -44,3 +44,24 @@ def test_laudo_tem_cabecalho_e_analise(com_fratura, texto):
 
 def test_laudo_sem_analise_fica_so_com_cabecalho():
     assert armazenamento.montar_laudo(False, None, MOMENTO).endswith("-" * 50 + "\n")
+
+
+def test_caminho_da_foto_inteira_comeca_pela_data():
+    caminho = armazenamento.caminho_foto_inteira("João Silva", MOMENTO)
+    assert caminho == config.PASTA_FOTOS_INTEIRAS / "2026-11-26_215618_Joao_Silva.jpg"
+
+
+def test_limitar_fotos_inteiras_apaga_so_as_mais_antigas():
+    pasta = config.PASTA_FOTOS_INTEIRAS
+    pasta.mkdir(parents=True)
+    nomes = [f"2026-12-0{dia}_100000_paciente.jpg" for dia in range(1, 6)]
+    for nome in nomes:
+        (pasta / nome).write_bytes(b"x")
+    (pasta / "anotacoes.txt").write_text("não é foto", encoding="utf-8")
+
+    assert armazenamento.limitar_fotos_inteiras(3) == 2
+    assert sorted(p.name for p in pasta.iterdir()) == [*nomes[2:], "anotacoes.txt"]
+
+
+def test_limitar_fotos_inteiras_sem_pasta_nao_falha():
+    assert armazenamento.limitar_fotos_inteiras(3) == 0

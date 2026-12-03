@@ -116,3 +116,13 @@ def test_no_executavel_a_sonda_chama_o_proprio_exe(monkeypatch):
         "1",
         "msmf",
     ]
+
+
+def test_configurar_logging_liga_a_tela_de_log(monkeypatch):
+    from raiox import log_ao_vivo
+
+    chamadas = []
+    monkeypatch.setattr(config, "INSTALADO", False)
+    monkeypatch.setattr(principal.logging, "basicConfig", lambda **k: chamadas.append(k))
+    principal.configurar_logging()
+    assert chamadas[0]["handlers"][-1] is log_ao_vivo.MEMORIA

@@ -96,6 +96,33 @@ def test_configuracao_das_chamadas(monkeypatch, foto, com_fratura, temperatura_e
     assert etapa_2.response_modalities == ["TEXT", "IMAGE"]
 
 
+def test_avisa_cada_etapa_na_ordem(monkeypatch, foto):
+    usar_cliente(monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso())])
+    etapas = []
+    saida = foto.with_name("rx.png")
+    pipeline.gerar_radiografia_simulada(str(foto), str(saida), ao_progresso=etapas.append)
+    assert etapas == [pipeline.ETAPA_ANALISE, pipeline.ETAPA_IMAGEM]
+
+
+def test_avisa_quando_usa_o_modelo_reserva(monkeypatch, foto):
+    usar_cliente(
+        monkeypatch,
+        [
+            RuntimeError("timeout"),
+            resposta_texto(ANALISE_FALSA),
+            resposta_imagem(png_falso()),
+        ],
+    )
+    etapas = []
+    saida = foto.with_name("rx.png")
+    pipeline.gerar_radiografia_simulada(str(foto), str(saida), ao_progresso=etapas.append)
+    assert etapas == [
+        pipeline.ETAPA_ANALISE,
+        f"{pipeline.ETAPA_ANALISE} (modelo reserva: {config.MODELOS_VISAO[1]})",
+        pipeline.ETAPA_IMAGEM,
+    ]
+
+
 # ----------------------------------------------------------------------
 # Prompts: devem chegar ao modelo idênticos, caractere por caractere
 # ----------------------------------------------------------------------
@@ -109,6 +136,60 @@ def test_prompts_identicos_a_referencia(monkeypatch, foto, com_fratura, modo):
     comparar_com_referencia(f"etapa1_{modo}.txt", etapa_1.contents[0])
     comparar_com_referencia(f"etapa1_sistema_{modo}.txt", etapa_1.config.system_instruction)
     comparar_com_referencia(f"etapa2_{modo}.txt", etapa_2.contents[0])
+
+
+def test_etapa_1_recebe_a_foto_inteira_e_etapa_2_o_recorte(monkeypatch, foto):
+    falso = usar_cliente(
+        monkeypatch, [resposta_texto(ANALISE_FALSA), resposta_imagem(png_falso())]
+    )
+    inteira = b"jpeg da foto inteira"
+    saida = foto.with_name("rx.png")
+    pipeline.gerar_radiografia_simulada(str(foto), str(saida), foto_inteira=inteira)
+
+    etapa_1, etapa_2 = falso.chamadas
+    assert etapa_1.contents[1].inline_data.data == inteira
+    assert etapa_1.contents[1].inline_data.mime_type == "image/jpeg"
+    assert etapa_2.contents[1].inline_data.data == foto.read_bytes()
+    assert etapa_2.contents[1].inline_data.mime_type == "image/png"
+
+
+@pytest.mark.parametrize("com_fratura", [False, True])
+def test_etapa_2_trava_a_geometria_da_foto(com_fratura):
+    """O RX deve ser a foto convertida, não uma radiografia típica do livro."""
+    prompt = prompts.montar_prompt_etapa_2(ANALISE_FALSA, com_fratura)
+    assert "IMAGE-TO-IMAGE conversion, not a new drawing" in prompt
+    assert "GEOMETRY LOCK" in prompt
+    assert "NEVER switch to the standard textbook projection" in prompt
+    assert "Render ONLY the anatomy visible in the photo" in prompt
+    assert "the limb" not in prompt  # o prompt vale para qualquer parte do corpo
+
+
+def test_prompt_da_etapa_1_explica_o_campo_na_foto_inteira():
+    prompt = prompts.montar_prompt_etapa_1(False)
+    assert prompt.startswith("This is the full photo from the camera mounted on the X-ray")
+    assert "relative to the light field edges" in prompt
+    assert "full photo" in prompts.SISTEMA_ETAPA_1
+    etapa_2 = prompts.montar_prompt_etapa_2(ANALISE_FALSA, False)
+    assert "This image is exactly the collimated light field" in etapa_2
+
+
+@pytest.mark.parametrize("com_fratura", [False, True])
+def test_etapa_1_lista_metal_e_outras_partes_do_corpo(com_fratura):
+    """P5 e P6: a análise precisa listar o que a etapa 2 deve desenhar."""
+    prompt = prompts.montar_prompt_etapa_1(com_fratura)
+    assert "\nMETAL_OBJECTS: [" in prompt
+    assert "\nOTHER_BODY_PARTS_IN_FIELD: [" in prompt
+    assert "metallic object" in prompts.SISTEMA_ETAPA_1
+    assert "holding the patient" in prompts.SISTEMA_ETAPA_1
+
+
+@pytest.mark.parametrize("com_fratura", [False, True])
+def test_etapa_2_desenha_metal_e_outras_partes_do_corpo(com_fratura):
+    prompt = prompts.montar_prompt_etapa_2(ANALISE_FALSA, com_fratura)
+    assert "Render every object listed in METAL_OBJECTS" in prompt
+    assert "pure-white (#FFFFFF) radiopaque" in prompt
+    assert "Render every body part listed in OTHER_BODY_PARTS_IN_FIELD" in prompt
+    assert "outside the limb" not in prompt  # o fundo preto não pode apagar a outra mão
 
 
 # ----------------------------------------------------------------------

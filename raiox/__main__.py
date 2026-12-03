@@ -19,7 +19,7 @@ import tkinter as tk
 from logging.handlers import RotatingFileHandler
 from tkinter import messagebox
 
-from raiox import camera, config
+from raiox import camera, config, log_ao_vivo
 from raiox.gemini import diagnostico
 from raiox.interface import app
 
@@ -59,11 +59,11 @@ def criar_handlers():
 
 
 def configurar_logging():
-    """Configura o logging do programa com os destinos de ``criar_handlers``."""
+    """Configura o logging com os destinos de ``criar_handlers`` e a tela de log ao vivo."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-        handlers=criar_handlers() or [logging.NullHandler()],
+        handlers=[*criar_handlers(), log_ao_vivo.MEMORIA],
     )
 
 
