@@ -53,9 +53,11 @@ Fluxo do simulador, da câmera até a radiografia gerada. Os nomes entre parênt
              │ LOOP DE VÍDEO a cada 20 ms (app.atualizar_video)    │
              │  lê quadro → espelha (flip) → guarda frame_cru      │
              │  colimacao.detectar_colimacao(): limiar no          │
-             │  percentil 99, morfologia, maior contorno com área  │
-             │  2%–85% e forma de campo (forma_de_campo: preenche  │
-             │  ≥60% do retângulo, lados até 3:1), margem de 1,5%  │
+             │  percentil 99, morfologia, junta pedaços vizinhos   │
+             │  (rosto partindo o campo); maior candidato com área │
+             │  1%–85% e forma de campo (forma_de_campo: convexo   │
+             │  ≥72% do retângulo, parte clara ≥40% do convexo,    │
+             │  lados até 3:1), margem de 1,5%                     │
              │  colimacao.suavizar_retangulo(): 0,7 anterior +     │
              │  0,3 novo; retângulo verde só no preview            │
              └──────────────────────────┬──────────────────────────┘
@@ -187,7 +189,8 @@ Situação atual do código:
 
 ## Limitações conhecidas
 
-- **Campo de luz pequeno (crânio e cervical):** nas fotos de teste `cranio_ap`, `cranio_pa` e `cervical_ap` (`tests/dados/fotos/`), a detecção não encontra o campo. A máscara isola o campo corretamente, mas ele ocupa só 1,8% da foto, abaixo de `AREA_MIN_COLIMACAO` (2%). No `cranio_ap`, o rosto, mais escuro, ainda divide o campo em dois pedaços de 0,9%. Essas fotos não foram tiradas da posição do colimador. Com a câmera no colimador, a fração do campo na imagem praticamente não depende da distância (campo e câmera abrem a partir do mesmo ponto), e a estimativa para crânio a 1 m é de cerca de 6%. Ajustar a área mínima espera fotos reais da câmera (`fotos_inteiras`).
+- **Campo de luz pequeno ou partido (crânio e cervical):** corrigido em 04/12/2026 (T2 de [p4_colimacao.md](p4_colimacao.md)). A área mínima caiu para 1% e manchas vizinhas são avaliadas juntas, então o rosto que parte o campo em dois (`cranio_ap`) ou o recorta (`cranio_pa`) não impede a detecção. As 16 fotos de teste acertam o gabarito. A área mínima ainda precisa ser conferida com fotos reais da câmera no colimador (`fotos_inteiras`).
 - **O campo precisa ser a região mais clara:** o limiar é relativo ao percentil 99. Se uma janela ou parede for mais clara que o campo, o campo pode sumir do limiar. O filtro de forma (`colimacao.forma_de_campo`) impede que uma mancha irregular vire "campo", mas não recupera um campo mais escuro que o fundo.
+- **Câmera do colimador no teste real (04/12/2026, Linux):** a webcam do colimador (chip Jieli, `4c4a:4a55`) tem conexão USB instável: o kernel registra "error -71" e ela se desconecta ao iniciar a transmissão, voltando com outro índice. A busca de câmeras (⚙ Câmera) travava a janela por minutos, porque no Linux cada leitura espera 10 s; agora a espera por câmera tem limite (`CAMERA_ESPERA_MAX_S`, `CAMERA_LIMITE_LEITURA_MS`). A câmera ignora contraste, ganho e exposição, e na sala escura entrega imagem muito escura (brilho médio ~8, percentil 99 ~75): o portão de "luz acesa" (percentil 99 ≥ 90) barra o campo, e o limiar de 80% do pico pega só o miolo, porque a luz é desigual. Pendente: portão relativo ao fundo e limiar que pegue o campo inteiro, conferidos com um gabarito real (luz acesa × apagada).
 - **Nitidez nas fotos de coluna lombar:** as quatro fotos de lombar geram o aviso "possivelmente desfocada" (nitidez 4–10, limite 25). O campo de luz sobre a roupa lisa tem pouca textura; o limite pode precisar de ajuste.
 - **Câmera no Windows (DirectShow trava):** num Windows 10 do laboratório, o `--testar-camera` mostrou que a webcam funciona pelo Media Foundation (imagem em ~1,4 s) e que o DirectShow trava na leitura da primeira imagem, desligando a câmera. Por isso `camera._backends()` tenta o Media Foundation primeiro, e uma câmera que abriu por um backend nunca é tentada por outro, nem quando a imagem vem preta. A resolução não é mais pedida por padrão (`config.CAMERA_RESOLUCAO = None`), porque pedir outra reinicia a transmissão. No `--testar-camera`, uma sondagem travada é encerrada com `taskkill /T` (árvore de processos): o `python.exe` do `.venv` no Windows é um lançador, e matar só ele deixava o filho travado segurando a câmera, o que fazia todas as aberturas seguintes darem "não abriu".

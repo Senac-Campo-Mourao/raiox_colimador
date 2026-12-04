@@ -8,26 +8,12 @@ from tests.conftest import fotos_de_teste, ler_foto
 
 GABARITO = gabarito.ler_gabarito()
 
-# Falhas conhecidas: o campo ocupa só 1,8% da foto (abaixo de AREA_MIN_COLIMACAO) e, no
-# cranio_ap, o rosto parte o campo em dois. Corrigir é a tarefa T2 de context/p4_colimacao.md;
-# strict=True faz o teste avisar quando passarem a acertar, para tirar daqui.
-FALHAS_CONHECIDAS = {"cervical_ap.jpeg", "cranio_ap.jpeg", "cranio_pa.jpeg"}
-
-
-def _caso(nome):
-    marca = (
-        pytest.mark.xfail(strict=True, reason="T2: campo pequeno")
-        if nome in FALHAS_CONHECIDAS
-        else ()
-    )
-    return pytest.param(nome, marks=marca)
-
 
 def test_gabarito_cobre_todas_as_fotos():
     assert sorted(GABARITO["fotos"]) == fotos_de_teste()
 
 
-@pytest.mark.parametrize("nome", [_caso(n) for n in fotos_de_teste()])
+@pytest.mark.parametrize("nome", fotos_de_teste())
 def test_deteccao_acerta_o_campo_marcado(nome):
     quadro = ler_foto(nome)  # espelhado, como na interface
     esperado = gabarito.espelhar(GABARITO["fotos"][nome], quadro.shape[1])

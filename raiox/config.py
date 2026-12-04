@@ -39,6 +39,12 @@ CAMERAS_MAX_BUSCA = 4  # índices de câmera procurados (0 a CAMERAS_MAX_BUSCA -
 # várias webcams demoram mais de 1 s para "acordar".
 CAMERA_LEITURAS_ESPERA = 60
 CAMERA_INTERVALO_ESPERA_S = 0.05
+# Tempo máximo dessa espera. Uma câmera com defeito pode prender cada leitura: no Linux, o
+# V4L2 espera 10 s por leitura, e a busca de câmeras travava a janela por minutos.
+CAMERA_ESPERA_MAX_S = 5.0
+# Tempo máximo de cada leitura (só fora do Windows; lá não se mexe nas propriedades da câmera
+# além do necessário, porque o DirectShow trava com alguns drivers).
+CAMERA_LIMITE_LEITURA_MS = 1000
 # Forçar o formato MJPG. Desligado: com o DirectShow, alguns drivers param de mandar imagem.
 CAMERA_FORCAR_MJPG = False
 # Resolução pedida à câmera, ex.: (640, 480). None usa a do driver: pedir outra reinicia a
@@ -70,13 +76,23 @@ NIVEL_LOG_TELA = logging.WARNING  # a tela mostra erros e avisos; o resto só em
 
 # Colimação (campo de luz)
 FATOR_LIMIAR_COLIMACAO = 0.80  # aumente se o recorte pegar coisas além do campo
-AREA_MIN_COLIMACAO = 0.02  # fração mínima da imagem
+# Fração mínima da imagem. Com a câmera no colimador, a estimativa é ~4% no tórax e ~6% no
+# crânio; nas fotos de teste, o campo de cervical ocupa 2,4%.
+AREA_MIN_COLIMACAO = 0.01
 AREA_MAX_COLIMACAO = 0.85  # fração máxima da imagem
 MARGEM_COLIMACAO = 0.015  # corta um pouco da borda difusa da luz
+# Pedaços do campo: o paciente, mais escuro, pode partir o campo em manchas separadas (o
+# rosto no crânio AP). Manchas vizinhas são avaliadas juntas.
+AREA_PEDACO_COLIMACAO = 0.003  # manchas menores que isto (fração da imagem) são ignoradas
+# Vão máximo entre pedaços, em vezes o maior lado do pedaço menor. No crânio AP de teste, o
+# rosto deixa um vão de 0,46 vez a altura das faixas claras.
+DISTANCIA_PEDACOS_COLIMACAO = 0.75
 # Forma: o campo de luz é um retângulo cheio. Manchas claras de outra forma (pessoa, sala,
-# janela, faixa de parede) são ignoradas. Nas fotos de teste, os campos preenchem 73% a 93%
-# do retângulo e têm lados na proporção de até 1,95.
-PREENCHIMENTO_MIN_COLIMACAO = 0.60  # área da mancha / área do menor retângulo que a contém
+# janela, faixa de parede) são ignoradas. Nas fotos de teste, o contorno convexo dos campos
+# preenche 76% a 98% do retângulo (uma mancha em L, ~68%), a parte clara cobre 45% a 97% do
+# contorno convexo e os lados têm proporção de até 1,95.
+PREENCHIMENTO_MIN_COLIMACAO = 0.72  # área convexa / área do menor retângulo que a contém
+SOLIDEZ_MIN_COLIMACAO = 0.40  # área clara / área convexa
 PROPORCAO_MAX_COLIMACAO = 3.0  # lado maior / lado menor
 CORTE_SEM_ESPELHO = True  # a tela é espelhada; o recorte enviado sai na orientação real da câmera
 MOSTRAR_RETANGULO_COLIMACAO = True

@@ -23,7 +23,7 @@ Roda a cada quadro do vídeo (20 ms), sobre o quadro espelhado do preview:
 2. Considera a luz acesa só se o percentil 99 do brilho for ≥ 90.
 3. Faz o limiar em `FATOR_LIMIAR_COLIMACAO` (80%) do percentil 99. A premissa é que **o campo é a região mais clara da imagem**.
 4. Aplica um fechamento com um quadrado de 6% do lado menor, para tapar o cabelo, as sombras e a cruz do colimador. Depois, uma abertura 7×7 remove as manchas pequenas.
-5. Escolhe o maior contorno com área entre `AREA_MIN_COLIMACAO` (2%) e `AREA_MAX_COLIMACAO` (85%) e **com forma de campo** (`forma_de_campo`, acrescentado em 03/12).
+5. Monta os candidatos: cada mancha com pelo menos `AREA_PEDACO_COLIMACAO` (0,3%) e cada grupo de manchas vizinhas (vão até `DISTANCIA_PEDACOS_COLIMACAO` = 0,75 vez o maior lado do pedaço menor). Escolhe o candidato com mais área clara cujo contorno convexo tenha área entre `AREA_MIN_COLIMACAO` (1%) e `AREA_MAX_COLIMACAO` (85%) e **forma de campo** (`forma_de_campo`). Os grupos e o contorno convexo vieram na T2, em 04/12.
 6. Devolve o retângulo envolvente, tirando uma margem de 1,5% de cada lado.
 7. No vídeo, `suavizar_retangulo` combina 0,7 do retângulo anterior com 0,3 do novo.
 
@@ -101,7 +101,7 @@ A etapa 1 recebe a **foto inteira** da câmera, ajustada, sem espelho, em JPEG (
 - Medida (IoU, espelhamento) em `tests/gabarito.py`; teste em `tests/test_gabarito_colimacao.py`.
 - Ferramentas: `python -m tests.ferramentas.marcar_gabarito`, que abre uma janela e marca com o mouse; ao passar por todas as fotos, grava `"conferido": true`. E `python -m tests.ferramentas.relatorio_gabarito [--imagens PASTA]`, que mostra o IoU de cada foto e gera imagens com o gabarito em verde e a detecção em vermelho.
 - **Rascunho:** nas 13 fotos que acertam, o retângulo veio da máscara de detecção, sem a margem de 1,5%. Nas 3 que falham, veio da união dos pedaços da máscara em volta do campo. Tórax e lombar foram conferidos num mapa de contraste. **Como o rascunho das 13 vem da própria detecção, o IoU de 0,94–0,96 delas está inflado até a conferência humana.**
-- Resultado atual: 13/16 com IoU ≥ 0,8; os 3 de crânio e cervical como `xfail` estrito, até a T2.
+- Resultado atual (após a T2): 16/16 com IoU ≥ 0,8.
 
 
 **Objetivo:** medir se a detecção acerta o campo, e não só se ela repete o comportamento de antes. Hoje [`tests/dados/esperado/colimacao.json`](../tests/dados/esperado/colimacao.json) guarda o que a detecção **faz**, inclusive as três falhas. Qualquer mudança na detecção quebra esse teste, mesmo uma melhora, e ele não diz se ficou melhor ou pior.
@@ -129,7 +129,14 @@ O teste exige **IoU ≥ 0,8** em cada foto. As três fotos que falham hoje entra
 
 ### T2. Crânio e cervical
 
-Baixar `AREA_MIN_COLIMACAO` para cerca de 0,5% e juntar à mancha principal os pedaços vizinhos, desde que o conjunto mantenha a forma de campo. Meta: IoU ≥ 0,8 nas 16 fotos. Regenerar o `colimacao.json` e explicar no commit.
+**Situação (04/12/2026):** feita. As 16 fotos acertam o gabarito (IoU 0,94–0,96) e os 13 retângulos que já acertavam não mudaram. O `colimacao.json` foi regenerado só para `cervical_ap`, `cranio_ap` e `cranio_pa`; o `cranio_pa` passa a ter o aviso de campo estourado (21%). Como foi feito:
+
+- **Área mínima** de 2% para 1%, medida no contorno convexo. O campo de cervical de teste ocupa 2,4%; com a câmera no colimador, a estimativa é de 4% a 6%.
+- **Pedaços vizinhos** são avaliados juntos. O vão é medido em relação ao tamanho dos pedaços, e não da imagem, porque no crânio o rosto pode tomar boa parte da largura do campo. Manchas menores que 0,3% são ignoradas.
+- **Forma de campo** passou a usar o contorno convexo: ele preenche ≥ 72% do menor retângulo (`PREENCHIMENTO_MIN_COLIMACAO`) e a parte clara cobre ≥ 40% dele (`SOLIDEZ_MIN_COLIMACAO`). Nas fotos, o convexo preenche 76% a 98%; uma mancha em L, cerca de 68%. **A folga é pequena dos dois lados**: se uma foto real de crânio com o cabelo tapando um canto falhar, este é o primeiro número a olhar.
+- Testes novos: campo partido pelo rosto (sintético) e manchas distantes que não se juntam. Tempo da detecção num quadro de 640×480: cerca de 6 ms.
+
+Plano original: baixar `AREA_MIN_COLIMACAO` para cerca de 0,5% e juntar à mancha principal os pedaços vizinhos, desde que o conjunto mantenha a forma de campo. Meta: IoU ≥ 0,8 nas 16 fotos. Regenerar o `colimacao.json` e explicar no commit.
 
 ### T3. Resolução da câmera
 

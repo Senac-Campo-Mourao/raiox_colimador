@@ -70,6 +70,24 @@ def test_campo_girado_e_aceito():
     assert colimacao.detectar_colimacao(quadro) is not None
 
 
+def test_campo_partido_pelo_paciente_e_juntado():
+    """O rosto, mais escuro, divide o campo em duas faixas claras: o retângulo é o todo."""
+    quadro = quadro_sintetico((100, 80, 240, 200))
+    quadro[80:280, 180:260] = 40  # rosto no meio do campo
+    x, y, w, h = colimacao.detectar_colimacao(quadro)
+    assert abs(x - 100) < 10 and abs(y - 80) < 10
+    assert abs(w - 240) < 15 and abs(h - 200) < 15
+
+
+def test_manchas_distantes_nao_sao_juntadas():
+    """Duas lâmpadas longe uma da outra não viram um campo só."""
+    quadro = quadro_sintetico(None)
+    quadro[40:120, 20:100] = 230
+    quadro[360:440, 540:620] = 230
+    retangulo = colimacao.detectar_colimacao(quadro)
+    assert retangulo is None or retangulo[2] < 120
+
+
 @pytest.mark.parametrize("nome", fotos_de_teste())
 def test_deteccao_nas_fotos_reais_igual_a_referencia(nome):
     esperado = ESPERADO_COLIMACAO[nome]

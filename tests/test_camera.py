@@ -147,6 +147,30 @@ def test_espera_ate_3_segundos_pela_primeira_imagem(cameras):
     assert config.CAMERA_LEITURAS_ESPERA * config.CAMERA_INTERVALO_ESPERA_S >= 3
 
 
+def test_desiste_da_camera_cuja_leitura_demora(cameras, monkeypatch):
+    """Uma câmera com defeito prende cada leitura: a espera tem limite de tempo total."""
+    comportamento, criadas = cameras
+    comportamento[0] = (True, [QUADRO_PRETO])
+    relogio = [0.0]
+    monkeypatch.setattr(camera.time, "monotonic", lambda: relogio[0])
+    monkeypatch.setattr(camera.time, "sleep", lambda _s: None)
+
+    def leitura_lenta(*_args):
+        relogio[0] += 1.0  # cada leitura leva 1 s
+        return False, None
+
+    monkeypatch.setattr(CapturaFalsa, "read", leitura_lenta)
+    camera.abrir_camera()
+    assert relogio[0] <= config.CAMERA_ESPERA_MAX_S + 1
+
+
+def test_fora_do_windows_limita_o_tempo_de_cada_leitura(cameras):
+    comportamento, _ = cameras
+    comportamento[0] = (True, [QUADRO_BOM])
+    cap, _ = camera.abrir_camera()
+    assert cap.ajustes[camera.cv2.CAP_PROP_READ_TIMEOUT_MSEC] == config.CAMERA_LIMITE_LEITURA_MS
+
+
 def test_no_windows_usa_o_media_foundation_e_nunca_tenta_o_directshow(monkeypatch):
     """Visto no Windows 10: o Media Foundation funciona e o DirectShow trava na leitura."""
     backends_tentados = []

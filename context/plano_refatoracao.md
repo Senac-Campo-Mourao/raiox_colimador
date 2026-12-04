@@ -267,7 +267,8 @@ Feito em 03/12/2026:
 Falta:
 - [ ] Com a câmera: testar 1280×720 pelo Media Foundation e, se funcionar, oferecer a escolha da resolução.
 - [x] Gabarito das 16 fotos de teste medido por IoU (T1 em [p4_colimacao.md](p4_colimacao.md)); falta a conferência do usuário e acrescentar fotos reais da Aitek (de `fotos_inteiras`).
-- [ ] Área mínima e junção de pedaços (crânio), recalibradas com as fotos reais.
+- [x] Área mínima (1%) e junção de pedaços vizinhos (crânio e cervical): 16/16 fotos de teste acertam o gabarito (T2 em [p4_colimacao.md](p4_colimacao.md), 04/12/2026).
+- [ ] Recalibrar a área mínima e a forma de campo com as fotos reais da Aitek.
 - [ ] Etapa 1 devolver `ANATOMY_VISIBLE: NO` para campo vazio ou fora do paciente, sem gerar a imagem.
 
 ### [x] P5 Prompt de geração: anéis e outros objetos de metal

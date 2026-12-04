@@ -1,18 +1,35 @@
 {
   "cervical_ap.jpeg": {
-    "retangulo": null,
-    "erro": "O campo de luz do colimador não foi detectado.",
+    "retangulo": [
+      225,
+      407,
+      227,
+      132
+    ],
+    "erro": null,
     "avisos": []
   },
   "cranio_ap.jpeg": {
-    "retangulo": null,
-    "erro": "O campo de luz do colimador não foi detectado.",
+    "retangulo": [
+      245,
+      344,
+      238,
+      194
+    ],
+    "erro": null,
     "avisos": []
   },
   "cranio_pa.jpeg": {
-    "retangulo": null,
-    "erro": "O campo de luz do colimador não foi detectado.",
-    "avisos": []
+    "retangulo": [
+      207,
+      383,
+      241,
+      202
+    ],
+    "erro": null,
+    "avisos": [
+      "Campo de luz estourado: 21% do recorte está branco, sem detalhe. Diminua a luz da sala ou a intensidade da luz do colimador."
+    ]
   },
   "joelho_pa.jpeg": {
     "retangulo": [

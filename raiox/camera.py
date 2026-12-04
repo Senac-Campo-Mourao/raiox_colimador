@@ -42,6 +42,8 @@ def _criar_captura(indice, backend, resolucao=None):
     if not cap.isOpened():
         cap.release()
         return None
+    if not sys.platform.startswith("win"):
+        cap.set(cv2.CAP_PROP_READ_TIMEOUT_MSEC, config.CAMERA_LIMITE_LEITURA_MS)
     if config.CAMERA_FORCAR_MJPG:
         logger.info("%s: pedindo o formato MJPG...", nome)
         cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
@@ -60,7 +62,8 @@ def _tentar_abrir(indice, backend, resolucao=None):
 
     Espera até ``config.CAMERA_LEITURAS_ESPERA`` leituras, com
     ``config.CAMERA_INTERVALO_ESPERA_S`` segundos entre elas (cerca de 3 s no total): no
-    Windows, várias webcams demoram mais de 1 s para mandar a primeira imagem.
+    Windows, várias webcams demoram mais de 1 s para mandar a primeira imagem. A espera
+    nunca passa de ``config.CAMERA_ESPERA_MAX_S``, mesmo que cada leitura demore.
 
     :return: Tupla ``(cap, enviando_imagem)``; ``cap`` é ``None`` se a câmera não abriu.
     """
@@ -72,7 +75,11 @@ def _tentar_abrir(indice, backend, resolucao=None):
 
     falhas = 0
     brilho = None
+    limite = time.monotonic() + config.CAMERA_ESPERA_MAX_S
     for _ in range(config.CAMERA_LEITURAS_ESPERA):
+        if time.monotonic() > limite:
+            logger.info("%s: passou de %.0f s sem imagem", nome, config.CAMERA_ESPERA_MAX_S)
+            break
         ret, frame = cap.read()
         if ret and frame is not None:
             brilho = float(frame.mean())

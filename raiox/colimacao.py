@@ -31,7 +31,7 @@ def detectar_colimacao(frame):
     )
 
     contornos, _ = cv2.findContours(binaria, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    campo = _maior_campo_valido(contornos, h * w)
+    campo = _maior_campo_valido(contornos, h, w)
     if campo is None:
         return None
 
@@ -40,37 +40,93 @@ def detectar_colimacao(frame):
     return (x + m, y + m, max(1, cw - 2 * m), max(1, ch - 2 * m))
 
 
-def _maior_campo_valido(contornos, area_quadro):
-    """Devolve o maior contorno com tamanho e forma de campo de luz, ou None.
+def _maior_campo_valido(contornos, altura, largura):
+    """Devolve os pontos do maior candidato com tamanho e forma de campo de luz, ou None.
 
-    Testa do maior para o menor: se a maior mancha clara for a sala ou uma pessoa
+    Os candidatos são cada mancha clara sozinha e cada grupo de manchas vizinhas: o
+    paciente, mais escuro, pode partir o campo em pedaços (rosto no crânio AP). Vence o
+    candidato com mais área clara; assim, se a maior mancha for a sala ou uma pessoa
     iluminada, um campo de luz menor e retangular ainda pode ser encontrado.
     """
-    for contorno in sorted(contornos, key=cv2.contourArea, reverse=True):
-        area = cv2.contourArea(contorno)
-        fracao = area / float(area_quadro)
-        if fracao > config.AREA_MAX_COLIMACAO:
+    area_quadro = float(altura * largura)
+    pedacos = [
+        c for c in contornos if cv2.contourArea(c) >= config.AREA_PEDACO_COLIMACAO * area_quadro
+    ]
+    candidatos = [[p] for p in pedacos]
+    candidatos += [g for g in _agrupar_vizinhos(pedacos) if len(g) > 1]
+
+    melhor, melhor_area = None, 0.0
+    for grupo in candidatos:
+        pontos = np.vstack(grupo)
+        area_clara = sum(cv2.contourArea(c) for c in grupo)
+        area_convexa = cv2.contourArea(cv2.convexHull(pontos))
+        fracao = area_convexa / area_quadro
+        if not config.AREA_MIN_COLIMACAO <= fracao <= config.AREA_MAX_COLIMACAO:
             continue
-        if fracao < config.AREA_MIN_COLIMACAO:
-            return None  # os seguintes são ainda menores
-        if forma_de_campo(contorno):
-            return contorno
-    return None
+        if area_clara > melhor_area and forma_de_campo(pontos, area_clara):
+            melhor, melhor_area = pontos, area_clara
+    return melhor
 
 
-def forma_de_campo(contorno):
-    """Diz se o contorno tem forma de campo de luz: um retângulo cheio, não alongado demais.
+def _agrupar_vizinhos(contornos):
+    """Junta os contornos vizinhos em grupos.
 
-    Usa o menor retângulo que contém o contorno (aceita campo girado):
-    ``config.PREENCHIMENTO_MIN_COLIMACAO`` e ``config.PROPORCAO_MAX_COLIMACAO``.
+    Dois contornos são vizinhos se o vão entre os retângulos envolventes for até
+    ``config.DISTANCIA_PEDACOS_COLIMACAO`` vezes o maior lado do menor dos dois. A
+    vizinhança é transitiva: se A é vizinho de B e B de C, os três ficam no mesmo grupo.
     """
-    _, (largura, altura), _ = cv2.minAreaRect(contorno)
-    if min(largura, altura) < 1:
+    caixas = [cv2.boundingRect(c) for c in contornos]
+    grupo_de = list(range(len(contornos)))
+
+    def raiz(i):
+        while grupo_de[i] != i:
+            i = grupo_de[i]
+        return i
+
+    for i, (xa, ya, wa, ha) in enumerate(caixas):
+        for j in range(i + 1, len(caixas)):
+            xb, yb, wb, hb = caixas[j]
+            folga_x = max(xa, xb) - min(xa + wa, xb + wb)
+            folga_y = max(ya, yb) - min(ya + ha, yb + hb)
+            distancia = config.DISTANCIA_PEDACOS_COLIMACAO * min(max(wa, ha), max(wb, hb))
+            if max(folga_x, folga_y) <= distancia:
+                grupo_de[raiz(j)] = raiz(i)
+
+    grupos = {}
+    for i, contorno in enumerate(contornos):
+        grupos.setdefault(raiz(i), []).append(contorno)
+    return list(grupos.values())
+
+
+def forma_de_campo(pontos, area_clara=None):
+    """Diz se a mancha (ou grupo de manchas) tem forma de campo de luz.
+
+    O campo é um retângulo cheio, não alongado demais, que pode estar parcialmente
+    coberto pelo paciente. Usa o contorno convexo dos pontos e o menor retângulo que o
+    contém (aceita campo girado):
+
+    - o contorno convexo preenche ``config.PREENCHIMENTO_MIN_COLIMACAO`` do retângulo
+      (uma mancha em L ou triangular não preenche);
+    - a parte clara cobre ``config.SOLIDEZ_MIN_COLIMACAO`` do contorno convexo (o
+      paciente pode tapar o meio do campo, mas não quase tudo);
+    - os lados têm proporção até ``config.PROPORCAO_MAX_COLIMACAO``.
+
+    :param pontos: Pontos de um contorno ou de vários contornos empilhados.
+    :param area_clara: Área clara da mancha; se omitida, a área do próprio contorno.
+    """
+    convexo = cv2.convexHull(pontos)
+    area_convexa = cv2.contourArea(convexo)
+    _, (lado_a, lado_b), _ = cv2.minAreaRect(convexo)
+    if min(lado_a, lado_b) < 1 or area_convexa <= 0:
         return False
-    preenchimento = cv2.contourArea(contorno) / (largura * altura)
-    proporcao = max(largura, altura) / min(largura, altura)
+    if area_clara is None:
+        area_clara = cv2.contourArea(pontos)
+    preenchimento = area_convexa / (lado_a * lado_b)
+    solidez = area_clara / area_convexa
+    proporcao = max(lado_a, lado_b) / min(lado_a, lado_b)
     return (
         preenchimento >= config.PREENCHIMENTO_MIN_COLIMACAO
+        and solidez >= config.SOLIDEZ_MIN_COLIMACAO
         and proporcao <= config.PROPORCAO_MAX_COLIMACAO
     )
 
